@@ -15,24 +15,25 @@ MonoBehaviour:
   displayName: Math Exam
   icon: {fileID: 0}
   prefab: {fileID: 0}
-  maxHP: 1
+  maxHP: 100
   moveSpeed: 0
   damageReduction: 0
   attackDamage: 0
   attackRange: 0
   attackCooldown: 0
-  detectionRange: 0
-  loseTargetRange: 0
+  viewAngle: 360
+  detectionRange: 25
+  loseTargetRange: 40
   mass: 0.01
   roamRadius: 0.5
   roamPauseTime: 0
-  turnSpeed: 1
+  turnSpeed: 90
   hitSfx: {fileID: 0}
   deathSfx: {fileID: 0}
   deathVfx: {fileID: 0}
   gradeProjectilePrefab: {fileID: 0}
   gradeFourDamage: 25
-  gradeFiveDamage: 15
+  gradeFiveDamage: 10
   minReflectedSpeed: 10
   minReflectedElasticity: 0.5
   reflectedDamageMultiplier: 1.5

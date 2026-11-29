@@ -31,6 +31,9 @@ namespace PhysicsThief.Properties
 
         public PhysicalObjectDefinitionSO Definition => definition;
 
+        /// <summary>Turned off when the object can no longer be scanned or pasted on, e.g. a dead enemy.</summary>
+        public bool IsScannable { get; set; } = true;
+
         /// <summary>False for scan-only objects: the scanner does not paste on them (the slot is kept).</summary>
         public bool AcceptsPastes => acceptsPastes;
 

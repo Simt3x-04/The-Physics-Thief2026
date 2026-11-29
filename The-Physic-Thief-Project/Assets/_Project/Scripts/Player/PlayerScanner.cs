@@ -79,7 +79,9 @@ namespace PhysicsThief.Player
             if (IsGameFrozen) return;   // no scanning and no aim release while a menu is up
 
             PhysicalObject found = input.ScanHeld ? ScanTarget() : null;
-            if (found != CurrentTarget)
+            // ReferenceEquals, not !=: Unity says a destroyed object equals null, so with != the HUD would never hear
+            // that the scanned object is gone (a dead enemy, a burned barrel) and its panel would stay on screen.
+            if (!ReferenceEquals(found, CurrentTarget))
             {
                 CurrentTarget = found;
                 OnTargetChanged?.Invoke(found);
@@ -108,6 +110,7 @@ namespace PhysicsThief.Player
 
                 PhysicalObject candidate = hit.collider.GetComponentInParent<PhysicalObject>();
                 if (hit.collider.isTrigger && candidate == null) continue;   // zones never block the scan
+                if (candidate != null && !candidate.IsScannable) candidate = null;   // e.g. a dead enemy: just a solid body
 
                 nearestDistance = hit.distance;
                 nearest = candidate;   // null means a solid surface without a PhysicalObject: it blocks the scan
