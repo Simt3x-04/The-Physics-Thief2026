@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System;
 using UnityEditor.Build;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine.UIElements;
+using UnityEditor.Experimental.GraphView;
 
 namespace PhysicsThief.Enemies
 {
@@ -85,8 +88,96 @@ namespace PhysicsThief.Enemies
             return pattern;
         }
 
-        public void FireSingle(int grade){}
-        public void FireSpread(int grade, int count){}
-        public void FireRadial(int grade, int count){}
+        public void FireSingle(int grade)
+        {
+            Projectile prefab = examData.GradePrefab(grade);
+            if(prefab == null){Debug.LogWarning("Failed to load prefab"); return;}
+
+            volley.Clear();
+            volleyDirections.Clear();
+
+            Vector3 direction = AimDirection();
+            AddToVolley(prefab, firePoint.position, direction);
+            LaunchVolley(grade);
+
+        }
+        public void FireSpread(int grade, int count)
+        {
+            Projectile prefab = examData.GradePrefab(grade);
+            if(prefab == null){Debug.LogWarning("Failed to load prefab"); return;}
+
+            volley.Clear();
+            volleyDirections.Clear();
+
+            Vector3 center = AimDirection();
+            for(int i = 0; i<count; i++)
+            {
+                float angle = (i - (count -1)*0.5f)*examData.SpreadAngle;
+                Vector3 direction = Quaternion.AngleAxis(angle,Vector3.up)*center;
+                AddToVolley(prefab, firePoint.position, direction);
+            }
+            LaunchVolley(grade);
+        }
+        public void FireRadial(int grade, int count)
+        {
+            Projectile prefab = examData.GradePrefab(grade);
+            if(prefab == null){Debug.LogWarning("Failed to load prefab"); return;}
+
+            volley.Clear();
+            volleyDirections.Clear();
+
+            Vector3 flatForward = transform.forward;
+            flatForward.y = 0f;
+            flatForward = flatForward.sqrMagnitude > 0.0001f ? flatForward.normalized : Vector3.forward;
+
+            Vector3 center = new Vector3(transform.position.x, firePoint.position.y, transform.position.z);
+            float step = 360 /count;
+
+            for(int i = 0; i<count; i++)
+            {
+                Vector3 direction = Quaternion.AngleAxis(1*step,Vector3.up)*flatForward;
+                AddToVolley(prefab, center+direction*examData.RadialSpawnRadius, direction);
+            }
+            LaunchVolley(grade);
+        }
+
+        public Vector3 AimDirection()
+        {
+            Vector3 aimPoint = target.position + Vector3.up*eyeHeight;
+            return (aimPoint- firePoint.position).normalized;
+        }
+
+        public void AddToVolley(Projectile prefab, Vector3 position, Vector3 direction)
+        {
+            volley.Add(Instantiate(prefab, position, Quaternion.LookRotation(direction)));
+            volleyDirections.Add(direction);
+        }
+
+        public void LaunchVolley(int grade)
+        {
+            IgnoreCollisionsWithinVolley();
+
+            float damage = examData.GradeDamage(grade);
+            for(int i = 0; i<volley.Count; i++)
+            {
+                volley[i].Launch(volleyDirections[i], gameObject, damage);
+            }
+            volley.Clear();
+            volleyDirections.Clear();
+        }
+
+        public void IgnoreCollisionsWithinVolley()
+        {
+            for(int i = 0; i<volley.Count; i++)
+            {
+                Collider[] a = volley[i].GetComponentsInChildren<Collider>();
+                for(int j = 0; j<volley.Count; j++){
+                    Collider[] b = volley[j].GetComponentsInChildren<Collider>();
+                    foreach (Collider ca in a)
+                        foreach(Collider cb in b)  
+                            Physics.IgnoreCollision(ca,cb);  
+                }
+            }
+        }
     }
 }
