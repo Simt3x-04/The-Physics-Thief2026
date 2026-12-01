@@ -15,14 +15,14 @@ MonoBehaviour:
   displayName: Evil Hornet
   icon: {fileID: 0}
   prefab: {fileID: 0}
-  maxHP: 1
+  maxHP: 20
   moveSpeed: 3
   damageReduction: 0
-  attackDamage: 5
+  attackDamage: 10
   attackRange: 10
-  attackCooldown: 1
-  detectionRange: 10
-  loseTargetRange: 12
+  attackCooldown: 2.5
+  detectionRange: 20
+  loseTargetRange: 22
   viewAngle: 110
   loseSightTime: 3
   mass: 0.01
@@ -33,7 +33,7 @@ MonoBehaviour:
   deathSfx: {fileID: 0}
   deathVfx: {fileID: 0}
   venomDartPrefab: {fileID: 1424682601892706637, guid: 7fafb8dda3758f546b5b25aaec4bbd90, type: 3}
-  hoverHeight: 1.5
+  hoverHeight: 5
   preferredDistance: 8
   stallFallSpeed: 12
   bobAmplitude: 0.5

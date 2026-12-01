@@ -15,14 +15,14 @@ MonoBehaviour:
   displayName: Angry Carrot
   icon: {fileID: 0}
   prefab: {fileID: 0}
-  maxHP: 50
+  maxHP: 30
   moveSpeed: 2
   damageReduction: 0
-  attackDamage: 10
+  attackDamage: 15
   attackRange: 1.5
   attackCooldown: 3
-  detectionRange: 8
-  loseTargetRange: 80
+  detectionRange: 12
+  loseTargetRange: 18
   viewAngle: 110
   loseSightTime: 3
   mass: 0.01
