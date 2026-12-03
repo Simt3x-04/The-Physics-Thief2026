@@ -11,6 +11,7 @@ namespace PhysicsThief.UI
     /// One row per active attribute (several can be active at once, GDD 3.3): its name and a bar that shrinks
     /// with the remaining time. The panel always faces the camera, keeps a readable size at any distance and
     /// disappears by itself when you look away. In the last second the bar flashes red and the object flickers.
+    /// On an object with a health bar (EnemyHealthBar) the rows stack in a column above that bar and scale like it.
     /// The UI is built from code, so no prefab or Inspector wiring is needed: just add this component
     /// to every object that can receive a pasted property.
     /// </summary>
@@ -53,6 +54,7 @@ namespace PhysicsThief.UI
         }
 
         private PhysicalObject physObj;
+        private EnemyHealthBar healthBar;
         private Renderer[] renderers;
         private Camera cam;
         private GameObject canvasObject;
@@ -64,6 +66,7 @@ namespace PhysicsThief.UI
         private void Awake()
         {
             physObj = GetComponent<PhysicalObject>();
+            healthBar = GetComponent<EnemyHealthBar>();
             // Only the renderers that are visible to begin with (collected before the timer UI exists). The PO_ prefabs keep
             // a disabled placeholder cube from their base prefab: the flicker must never switch it back on.
             renderers = Array.FindAll(GetComponentsInChildren<Renderer>(), r => r.enabled);
@@ -126,6 +129,7 @@ namespace PhysicsThief.UI
             // Anchor the panel above the object. It is NOT parented to it, so it never rotates or scales with the object.
             Bounds bounds = GetWorldBounds();
             Vector3 anchor = new Vector3(bounds.center.x, bounds.max.y + heightOffset, bounds.center.z);
+            if (healthBar != null && healthBar.TryGetStackAnchor(cam, out Vector3 aboveHealth)) anchor = aboveHealth;
             canvasRect.position = anchor;
 
             // Billboard: copy the camera rotation, so the panel is parallel to the screen and always upright.
@@ -135,7 +139,9 @@ namespace PhysicsThief.UI
             bool visible = distance <= maxVisibleDistance;
             if (canvasObject.activeSelf != visible) canvasObject.SetActive(visible);
 
-            float factor = Mathf.Clamp(distance / referenceDistance, minScaleFactor, maxScaleFactor);
+            float factor = healthBar != null
+                ? healthBar.DistanceFactor(distance)   // on an enemy the rows must never look bigger than its health bar
+                : Mathf.Clamp(distance / referenceDistance, minScaleFactor, maxScaleFactor);
             canvasRect.localScale = Vector3.one * (unitsToMeters * factor);
 
             UpdateBars();
@@ -229,18 +235,32 @@ namespace PhysicsThief.UI
             row.rect.sizeDelta = new Vector2(rowWidth, rowHeight);
 
             // Attribute name, tinted with the attribute color.
+            // The name ends where the bar starts and may extend past the left edge of the row, so that even
+            // "TEMPERATURE" stays on one line. A dark plate behind it keeps it readable against a bright sky.
+            const float nameWidth = 112f;
+            var plateObject = new GameObject("NamePlate", typeof(RectTransform), typeof(Image));
+            var plateRect = (RectTransform)plateObject.transform;
+            plateRect.SetParent(row.rect, false);
             var labelObject = new GameObject("Label", typeof(RectTransform));
             var labelRect = (RectTransform)labelObject.transform;
             labelRect.SetParent(row.rect, false);
-            labelRect.anchorMin = new Vector2(0f, 0f);
-            labelRect.anchorMax = new Vector2(0f, 1f);
-            labelRect.pivot = new Vector2(0f, 0.5f);
-            labelRect.sizeDelta = new Vector2(labelWidth, 0f);
-            labelRect.anchoredPosition = Vector2.zero;
+            foreach (RectTransform rect in new[] { plateRect, labelRect })
+            {
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(0f, 1f);
+                rect.pivot = new Vector2(1f, 0.5f);
+                rect.sizeDelta = new Vector2(nameWidth, 0f);
+                rect.anchoredPosition = new Vector2(labelWidth, 0f);
+            }
+            plateRect.sizeDelta = new Vector2(nameWidth + 6f, 0f);
+            plateRect.anchoredPosition = new Vector2(labelWidth + 2f, 0f);
+            plateObject.GetComponent<Image>().color = barBackgroundColor;
+
             TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
             label.text = type.ToString().ToUpperInvariant();
             label.fontSize = 14f;
-            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.alignment = TextAlignmentOptions.MidlineRight;
             label.color = AttributePalette.Get(type);
 
             // Dark bar background.

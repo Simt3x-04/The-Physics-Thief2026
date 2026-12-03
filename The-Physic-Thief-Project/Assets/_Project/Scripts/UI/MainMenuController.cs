@@ -71,6 +71,7 @@ namespace PhysicsThief.UI
 
             // Double-click guard — re-enabled by ShowMainPanel() if load fails.
             SetButtonsInteractable(false);
+            if (quitButton != null) LoadingScreen.PlaceNextUnder((RectTransform)quitButton.transform);
             GameManager.Instance.StartGame();
         }
 

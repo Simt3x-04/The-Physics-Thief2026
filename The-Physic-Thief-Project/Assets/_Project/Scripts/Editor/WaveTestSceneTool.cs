@@ -17,9 +17,9 @@ namespace PhysicsThief.EditorTools
     {
         private const string SourceScene = "Assets/_Project/Scenes/VillageScene.unity";
         private const string TargetScene = "Assets/_Project/Scenes/WaveTestScene.unity";
-        private const string WaveFolder = "Assets/Data/Waves";
+        private const string WaveFolder = "Assets/_Project/Data/Waves";
         private const string WaveAsset = WaveFolder + "/Wave_Test.asset";
-        private const string PrefabFolder = "Assets/Prefabs/";
+        private const string PrefabFolder = "Assets/_Project/Prefabs/Enemies/";
 
         private const int SpawnPointCount = 8;
         private const float MinRadius = 15f;          // from the player
@@ -100,7 +100,7 @@ namespace PhysicsThief.EditorTools
             var existing = AssetDatabase.LoadAssetAtPath<WaveData>(WaveAsset);
             if (existing != null) return existing; // keep the user's tweaks
 
-            if (!AssetDatabase.IsValidFolder(WaveFolder)) AssetDatabase.CreateFolder("Assets/Data", "Waves");
+            if (!AssetDatabase.IsValidFolder(WaveFolder)) AssetDatabase.CreateFolder("Assets/_Project/Data", "Waves");
 
             var wave = ScriptableObject.CreateInstance<WaveData>();
             AssetDatabase.CreateAsset(wave, WaveAsset);

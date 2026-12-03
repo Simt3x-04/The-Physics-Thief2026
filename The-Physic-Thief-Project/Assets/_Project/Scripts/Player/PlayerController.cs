@@ -11,7 +11,7 @@ namespace PhysicsThief.Player
     /// Does not handle scanning (PlayerScanner) or inventory (BriefcaseInventory).
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerController : MonoBehaviour
+    public class PlayerController : MonoBehaviour, IDamageable
     {
 
         [Header("Movement")]
@@ -86,21 +86,13 @@ namespace PhysicsThief.Player
         private const float CoyoteTime = 0.12f;
         private float coyoteTimer;
 
-        [Header("Action Lock (copy / paste)")]
-        [Tooltip("When true the character cannot move (set by FirstPersonHandsAction while the copy / paste animation plays).")]
-        public bool inputLocked;
+        [Header("View Control (for scripted actions)")]
         [Tooltip("When true the view cannot be rotated.")]
         public bool lookLocked;
 
         [HideInInspector] public float pitchOverrideWeight;   // 0 = normal view, 1 = use pitchOverride
         [HideInInspector] public float pitchOverride;
         [HideInInspector] public float actionForwardShift = 0.03f;
-
-        private Vector2 lastMoveInput;
-
-        /// <summary>On the ground, with no movement input and not sliding.</summary>
-        public bool IsIdleOnGround =>
-            controller != null && controller.isGrounded && !isSliding && lastMoveInput.sqrMagnitude < 0.01f;
 
         [Header("Crouch and Slide")]
         public float slideDuration = 0.75f;
@@ -193,8 +185,7 @@ namespace PhysicsThief.Player
             if (groundedPlayer) coyoteTimer = CoyoteTime;
             else coyoteTimer -= Time.deltaTime;
 
-            if (!inputLocked
-                && currentSpeed.Equals(sprintSpeed)
+            if (currentSpeed.Equals(sprintSpeed)
                 && Input.GetKeyDown(KeyCode.C)
                 && groundedPlayer
                 && !isSliding)
@@ -242,15 +233,13 @@ namespace PhysicsThief.Player
                         : walkSpeed;
                 }
 
-                float moveX = inputLocked ? 0f : Input.GetAxis("Horizontal");
-                float moveZ = inputLocked ? 0f : Input.GetAxis("Vertical");
-                lastMoveInput = new Vector2(moveX, moveZ);
+                float moveX = Input.GetAxis("Horizontal");
+                float moveZ = Input.GetAxis("Vertical");
 
                 move = transform.right * moveX + transform.forward * moveZ;
             }
 
-            if (!inputLocked
-                && Input.GetButtonDown("Jump")
+            if (Input.GetButtonDown("Jump")
                 && coyoteTimer > 0f
                 && !isSliding)
             {
