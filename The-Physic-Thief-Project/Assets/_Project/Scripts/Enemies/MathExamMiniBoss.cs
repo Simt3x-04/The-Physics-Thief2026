@@ -131,11 +131,11 @@ namespace PhysicsThief.Enemies
             flatForward = flatForward.sqrMagnitude > 0.0001f ? flatForward.normalized : Vector3.forward;
 
             Vector3 center = new Vector3(transform.position.x, firePoint.position.y, transform.position.z);
-            float step = 360 /count;
+            float step = 360f / count;
 
             for(int i = 0; i<count; i++)
             {
-                Vector3 direction = Quaternion.AngleAxis(1*step,Vector3.up)*flatForward;
+                Vector3 direction = Quaternion.AngleAxis(i*step,Vector3.up)*flatForward;
                 AddToVolley(prefab, center+direction*examData.RadialSpawnRadius, direction);
             }
             LaunchVolley(grade);
