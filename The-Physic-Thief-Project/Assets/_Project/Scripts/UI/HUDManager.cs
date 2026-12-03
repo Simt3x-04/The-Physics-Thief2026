@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using PhysicsThief.Core;
+using PhysicsThief.Items;
 using PhysicsThief.Player;
 using PhysicsThief.Properties;
 
@@ -88,11 +89,13 @@ namespace PhysicsThief.UI
             healthFill = healthBar != null && healthBar.fillRect != null ? healthBar.fillRect.GetComponent<Image>() : null;
             Subscribe();
             RefreshAll();
+            PowerUpItem.PickupMessage += ShowMessage;   // static: power-ups are not bound to a player
         }
 
         private void OnDisable()
         {
             Unsubscribe();
+            PowerUpItem.PickupMessage -= ShowMessage;
         }
 
         /// <summary>Connects the HUD to a player (call it when the player is created). The interactor is optional.</summary>
