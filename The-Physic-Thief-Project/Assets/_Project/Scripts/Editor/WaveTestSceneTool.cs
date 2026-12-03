@@ -56,6 +56,26 @@ namespace PhysicsThief.EditorTools
                 return;
             }
 
+            // The VillageScene terrains are on an unnamed layer: ground checks that use the "Ground" layer
+            // (e.g. the Hornet's hover height) would not see them. In this test scene only, move them to "Ground".
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            if (groundLayer >= 0)
+                foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
+                    terrain.gameObject.layer = groundLayer;
+
+            // Enemies placed by hand in the level (bosses included) are not part of the waves: remove them from this
+            // test scene, so that only the wave's enemies are around. VillageScene keeps them.
+            var removedEnemies = new List<string>();
+            foreach (EnemyBase enemy in Object.FindObjectsByType<EnemyBase>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (enemy == null) continue;   // already removed together with a parent
+                GameObject go = PrefabUtility.IsPartOfPrefabInstance(enemy)
+                    ? PrefabUtility.GetOutermostPrefabInstanceRoot(enemy)
+                    : enemy.gameObject;
+                removedEnemies.Add(go.name);
+                Object.DestroyImmediate(go);
+            }
+
             // 2. Wave asset
             WaveData wave = CreateOrLoadWave();
 
@@ -89,8 +109,11 @@ namespace PhysicsThief.EditorTools
             string warning = points.Count < SpawnPointCount
                 ? $"\n\nOnly {points.Count} free spots found around the player: add more spawn points by hand."
                 : "";
+            string bosses = removedEnemies.Count > 0
+                ? $"\n\nEnemies placed by hand removed from this scene: {string.Join(", ", removedEnemies)}."
+                : "";
             Dialog($"Created {TargetScene}\n\n{points.Count} spawn points around the player, wave '{wave.name}' " +
-                   $"({wave.TotalEnemies} enemies, max {wave.MaxAliveEnemies} alive). Press Play to test.{warning}");
+                   $"({wave.TotalEnemies} enemies, max {wave.MaxAliveEnemies} alive). Press Play to test.{warning}{bosses}");
         }
 
         // ---------------------------------------------------------------- wave
