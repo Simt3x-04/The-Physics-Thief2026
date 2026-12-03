@@ -25,9 +25,9 @@ namespace PhysicsThief.Enemies
         [SerializeField] protected float groundedMass = 200f;
         [Tooltip("A pasted temperature of at most this freezes the enemy: no movement and no attacks.")]
         [SerializeField] protected float freezeTemperature = 0f;
-        [Tooltip("A pasted temperature of at least this sets a flammable enemy (Organic, Wood, Paper) on fire. It burns until it dies.")]
-        [SerializeField] protected float ignitionTemperature = 100f;
-        [SerializeField] protected float burnDamagePerSecond = 10f;
+        // A pasted temperature of DamageRules.IgnitionTemperature or more burns a flammable enemy (Organic, Wood, Paper)
+        // while the paste lasts; the hotter, the more it hurts (DamageRules.HeatDamagePerPaste).
+        private float burnDamagePerSecond;
         [Tooltip("Seconds between death and the enemy disappearing.")]
         [SerializeField] protected float deathDelay = 1.5f;
         [SerializeField] private Color frozenTint = new Color(0.65f, 0.88f, 1f, 1f);
@@ -263,7 +263,9 @@ namespace PhysicsThief.Enemies
             {
                 IsFrozen = pasted && newValue <= freezeTemperature;
                 if (IsFrozen) Stop();
-                if (pasted && newValue >= ignitionTemperature && IsFlammable) IsBurning = true;
+                float heat = pasted && IsFlammable ? DamageRules.HeatDamagePerPaste(newValue) : 0f;
+                IsBurning = heat > 0f;
+                if (IsBurning) burnDamagePerSecond = heat / Mathf.Max(0.1f, physObj.GetDuration(type));
                 UpdateTint();
             }
         }

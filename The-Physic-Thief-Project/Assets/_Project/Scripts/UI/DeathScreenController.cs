@@ -172,26 +172,17 @@ namespace PhysicsThief.UI
 
         private void OnMainMenuClicked()
         {
+            if (GameManager.Instance == null) return;
             if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
-            _fadeRoutine = StartCoroutine(FadeOutAndLoadMainMenu());
-        }
+            _fadeRoutine = null;
 
-        private IEnumerator FadeOutAndLoadMainMenu()
-        {
-            deathPanel.SetActive(false);
-            float t = 0f;
-            while (t < fadeDuration * 0.5f)
-            {
-                t += Time.unscaledDeltaTime;
-                SetFadeAlpha(Mathf.Lerp(0.75f, 0f, t / (fadeDuration * 0.5f)));
-                yield return null;
-            }
-            SetFadeAlpha(0f);
-            SetFadeRaycast(false);
+            // The screen stays up while the menu loads, with the loading bar under this button.
+            retryButton.interactable = false;
+            mainMenuButton.interactable = false;
+            LoadingScreen.PlaceNextUnder((RectTransform)mainMenuButton.transform);
 
             // GameManager restores timeScale, cursor and fires OnGameStateChanged.
-            GameManager.Instance?.LoadMainMenu();
-            _fadeRoutine = null;
+            GameManager.Instance.LoadMainMenu();
         }
 
         // ───────────────────────────────────────────────────────────────────────

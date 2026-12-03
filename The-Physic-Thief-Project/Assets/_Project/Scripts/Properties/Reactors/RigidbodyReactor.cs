@@ -1,11 +1,14 @@
+using System.Collections.Generic;
 using UnityEngine;
+using PhysicsThief.Core;
 
 namespace PhysicsThief.Properties.Reactors
 {
     /// <summary>
     /// Applies Mass and Velocity (GDD 3.2) to the Unity Rigidbody.
     /// - Mass: the Rigidbody mass always follows the attribute (pasted value, then back to the original).
-    /// - Velocity: while a velocity is pasted, the object is launched where the player is looking.
+    /// - Velocity: while a velocity is pasted, the object keeps moving at that speed where the player aimed.
+    /// - Impacts: moving into something that can be damaged hurts it (DamageRules.ImpactDamage).
     /// - Light flyer (optional): floats without gravity and falls while its mass is at least 'groundedMass'.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
@@ -32,6 +35,12 @@ namespace PhysicsThief.Properties.Reactors
         private Vector3 hoverPosition;
         private bool groundedByMass;
 
+        private const float SteepShot = 0.2f;        // aim directions with a larger |y| are followed exactly
+        private const float HitCooldown = 1f;        // the same object cannot hurt the same victim again before this
+        private Vector3 pastedVelocity;
+        private Vector3 velocityBeforeContact;       // collision callbacks come after the solver has changed the velocity
+        private readonly Dictionary<Component, float> nextHit = new Dictionary<Component, float>();
+
         protected override void Awake()
         {
             base.Awake();
@@ -52,7 +61,7 @@ namespace PhysicsThief.Properties.Reactors
             }
             else if (type == AttributeType.Velocity && physObj.HasOverride(AttributeType.Velocity))
             {
-                // Only while a velocity is pasted: when it expires nothing happens and the object keeps moving by itself.
+                // The speed is held while the paste lasts; when it expires the object just keeps its momentum.
                 LaunchAsProjectile(newValue);
             }
         }
@@ -82,14 +91,70 @@ namespace PhysicsThief.Properties.Reactors
             }
 
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            rb.linearVelocity = direction.normalized * velocity;
+            pastedVelocity = direction.normalized * velocity;
+            rb.linearVelocity = pastedVelocity;
+        }
+
+        // Constant speed for the whole paste: friction and bumps are cancelled every physics step. A roughly flat shot
+        // keeps its speed along the ground and still obeys gravity; a shot aimed up or down, or a body without gravity,
+        // follows the aimed line exactly.
+        private void HoldPastedVelocity()
+        {
+            if (rb.isKinematic) return;
+
+            Vector3 velocity = pastedVelocity;
+            if (rb.useGravity && Mathf.Abs(pastedVelocity.normalized.y) < SteepShot)
+            {
+                Vector3 flat = new Vector3(pastedVelocity.x, 0f, pastedVelocity.z).normalized * pastedVelocity.magnitude;
+                velocity = new Vector3(flat.x, rb.linearVelocity.y, flat.z);
+            }
+            rb.linearVelocity = velocity;
+        }
+
+        /// <summary>
+        /// Impacts. What this object runs into gets hurt (the player or an enemy; the projectiles of enemies are not
+        /// PhysicalObjects). An enemy launched by a pasted velocity also hurts ITSELF, according to its own hardness.
+        /// </summary>
+        private void OnCollisionEnter(Collision collision)
+        {
+            // How fast this object was moving into what it hit (a contact normal points from the other body to this one).
+            float speed = 0f;
+            for (int i = 0; i < collision.contactCount; i++)
+                speed = Mathf.Max(speed, Vector3.Dot(velocityBeforeContact, -collision.GetContact(i).normal));
+            float hardness = physObj.GetValue(AttributeType.Hardness);
+
+            if (GetComponent<IDamageable>() is Component self)
+            {
+                // A living thing (an enemy charging, a corpse) only counts as a projectile while a velocity is pasted on it.
+                if (!physObj.HasOverride(AttributeType.Velocity)) return;
+                Hurt(self, DamageRules.CrashDamage(speed, hardness));
+            }
+
+            IDamageable victim = collision.collider.GetComponentInParent<IDamageable>();
+            if (!(victim is Component body) || body.transform.IsChildOf(transform)) return;
+
+            PhysicalObject enemy = body.CompareTag("Player") ? null : body.GetComponent<PhysicalObject>();
+            float damage = enemy != null
+                ? DamageRules.ImpactDamageToEnemy(speed, rb.mass, hardness, enemy.GetValue(AttributeType.Hardness))
+                : Mathf.Min(DamageRules.ImpactDamage(speed, rb.mass, hardness), DamageRules.MaxDamageToPlayer);
+            Hurt(body, damage);
+        }
+
+        private void Hurt(Component body, float damage)
+        {
+            if (damage < 1f) return;
+            if (nextHit.TryGetValue(body, out float allowed) && Time.time < allowed) return;
+            nextHit[body] = Time.time + HitCooldown;
+            ((IDamageable)body).TakeDamage(damage);
         }
 
         private void FixedUpdate()
         {
-            if (physObj.HasOverride(AttributeType.Velocity)) return;   // a pasted velocity (a launch) is never fought
-
-            if (isLightFlyer && !groundedByMass)
+            if (physObj.HasOverride(AttributeType.Velocity))
+            {
+                HoldPastedVelocity();
+            }
+            else if (isLightFlyer && !groundedByMass)
             {
                 // A light flyer floats and drifts back to the position where it started hovering.
                 Vector3 toHover = hoverPosition - rb.position;
@@ -101,6 +166,8 @@ namespace PhysicsThief.Properties.Reactors
                 Vector3 cruise = cruiseDirection * baseVelocity;
                 rb.linearVelocity = new Vector3(cruise.x, rb.linearVelocity.y, cruise.z);
             }
+
+            velocityBeforeContact = rb.linearVelocity;
         }
     }
 }

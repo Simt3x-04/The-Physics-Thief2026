@@ -11,7 +11,8 @@ namespace PhysicsThief.Player
     /// rendered by a separate overlay camera, so they never clip into the body or the scene and never change the player's view direction.
     /// Copy : the right hand lifts the bag to the lower right and opens it -> the left hand reaches out and "grabs" -> puts it in the bag -> closes and lowers it.
     /// Paste: the right hand lifts the bag and opens it -> the left hand takes something out -> reaches forward and lets go -> closes and lowers the bag.
-    /// Plays when the PlayerScanner really copies or pastes. Movement is locked during the action (looking around is not).
+    /// Plays when the PlayerScanner really copies or pastes. It is purely visual: the player keeps moving, jumping and
+    /// looking around while the hands work.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class FirstPersonHandsAction : MonoBehaviour
@@ -28,7 +29,6 @@ namespace PhysicsThief.Player
         [Header("Trigger")]
         [Tooltip("The animation follows this scanner. Found under the player if left empty.")]
         public PlayerScanner scanner;
-        public bool requireStanding = true;
 
         [Header("Poses (relative to the camera: x right, y up, z forward, meters)")]
         public Vector3 rightHandHold = new Vector3(0.18f, 0.03f, 0.28f);
@@ -225,12 +225,10 @@ namespace PhysicsThief.Player
         {
             if (!initialized) Init();
             if (playing || !enabled) return false;
-            if (requireStanding && player && !player.IsIdleOnGround) return false;
             type = action;
             attribute = attributeIndex >= 0 ? attributeIndex : lastCopiedAttribute;
             if (action == ActionType.Copy) lastCopiedAttribute = attribute;
             t = 0; playing = true; needsRestore = true;
-            if (player) player.inputLocked = true;
             SetViewmodelVisible(true);
             return true;
         }
@@ -247,7 +245,6 @@ namespace PhysicsThief.Player
             {
                 if (bagFront) bagFront.localRotation = bagFrontRest;
                 SetViewmodelVisible(false);
-                if (player) player.inputLocked = false;
                 needsRestore = false;
                 return;
             }
@@ -327,7 +324,6 @@ namespace PhysicsThief.Player
         void OnDisable()
         {
             Unsubscribe();
-            if (player) player.inputLocked = false;
             if (initialized) SetViewmodelVisible(false);
         }
 
@@ -339,9 +335,8 @@ namespace PhysicsThief.Player
             foreach (var kv in rest) kv.Key.localRotation = kv.Value;
             type = action; t = time; playing = true; needsRestore = true;
             SetViewmodelVisible(true);
-            var p = player; player = null;
             Step(0f);
-            player = p; playing = false; needsRestore = false;
+            playing = false; needsRestore = false;
         }
 #endif
 
