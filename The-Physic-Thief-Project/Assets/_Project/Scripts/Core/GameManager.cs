@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using PhysicsThief.UI;
 
 namespace PhysicsThief.Core
 {
@@ -9,6 +10,7 @@ namespace PhysicsThief.Core
     /// Persistent singleton: manages the global game flow (state, scenes, pause, death, ending).
     /// Must be placed as a root GameObject in the MainMenu scene (the first one in the Scene List).
     /// </summary>
+    [DefaultExecutionOrder(-1000)]   // Instance must exist before the level objects subscribe to its events
     public class GameManager : Singleton<GameManager>
     {
         [Header("Scenes (must be in the Scene List of Build Profiles)")]
@@ -63,12 +65,17 @@ namespace PhysicsThief.Core
 
             SetState(GameState.Loading);
 
+            LoadingScreen.Show();
+            yield return null;   // draw the loading indicator before the heavy work starts
+
             AsyncOperation op = SceneManager.LoadSceneAsync(sceneName);
             while (!op.isDone)
             {
+                LoadingScreen.SetProgress(op.progress);
                 yield return null;
             }
 
+            LoadingScreen.Hide();
             SetState(stateAfterLoad);
         }
 

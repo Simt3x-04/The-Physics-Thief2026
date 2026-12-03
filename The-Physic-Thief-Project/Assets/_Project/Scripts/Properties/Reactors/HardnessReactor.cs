@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using PhysicsThief.Core;
 
 namespace PhysicsThief.Properties.Reactors
 {
@@ -14,7 +15,8 @@ namespace PhysicsThief.Properties.Reactors
     /// Hardness (GDD 3.2). Hardness is mostly DATA: the object's value is read by other systems (e.g. the damage
     /// formula, a projectile deciding whether it is blocked, fall damage on a soft surface).
     /// This reactor only adds what happens when a hardness is PASTED:
-    /// - Fragile (&lt;= 2): the object shatters for good if it hits something fast enough (GDD 3.8).
+    /// - Fragile (&lt;= 2): the object shatters for good if it hits something fast enough (GDD 3.8). Enemies are the
+    ///   exception: a soft enemy takes more damage from blows instead (DamageRules.Vulnerability).
     /// - Rigid (&gt;= 8): diamond-rigid, tinted. Bulletproof cover and stable bridges are decided by whoever reads IsRigid.
     /// The base hardness never triggers anything (a pillow does not shatter just because its hardness is 1).
     /// </summary>
@@ -88,6 +90,7 @@ namespace PhysicsThief.Properties.Reactors
         private void OnCollisionEnter(Collision collision)
         {
             if (State != HardnessState.Fragile) return;
+            if (GetComponent<IDamageable>() != null) return;   // enemies are not shattered: they take damage (DamageRules)
 
             if (collision.relativeVelocity.magnitude >= shatterImpactSpeed)
             {

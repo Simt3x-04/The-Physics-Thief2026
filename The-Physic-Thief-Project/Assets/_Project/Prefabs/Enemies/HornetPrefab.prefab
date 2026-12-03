@@ -50,6 +50,7 @@ GameObject:
   - component: {fileID: 3464484165389123787}
   - component: {fileID: 1491583436085988365}
   - component: {fileID: 7983256829917890176}
+  - component: {fileID: 5767027184015048269}
   m_Layer: 0
   m_Name: HornetPrefab
   m_TagString: Untagged
@@ -158,8 +159,6 @@ MonoBehaviour:
   targetTag: Player
   groundedMass: 50
   freezeTemperature: 0
-  ignitionTemperature: 100
-  burnDamagePerSecond: 10
   deathDelay: 1.5
   frozenTint: {r: 0.65, g: 0.88, b: 1, a: 1}
   burningTint: {r: 1, g: 0.55, b: 0.1, a: 1}
@@ -270,7 +269,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.UI.PropertyTimerDisplay
   heightOffset: 0.25
-  unitsToMeters: 0.006
+  unitsToMeters: 0.009
   rowWidth: 170
   rowHeight: 20
   rowSpacing: 4
@@ -284,6 +283,29 @@ MonoBehaviour:
   warningColor: {r: 0.94, g: 0.27, b: 0.27, a: 1}
   barBackgroundColor: {r: 0.06, g: 0.09, b: 0.16, a: 0.85}
   flickerObject: 1
+--- !u!114 &5767027184015048269
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3950879737859673091}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acf73301d5b6a744380b4def6c64be4a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.UI.EnemyHealthBar
+  barPrefab: {fileID: 6339334056807531921, guid: e8621d3a0ef67d34299eaaf8f19976b4, type: 3}
+  heightOffset: 0.15
+  unitsToMeters: 0.009
+  referenceDistance: 6
+  minScaleFactor: 0.5
+  maxScaleFactor: 1
+  maxVisibleDistance: 30
+  lowColor: {r: 0.92, g: 0.25, b: 0.25, a: 1}
+  midColor: {r: 0.98, g: 0.8, b: 0.2, a: 1}
+  highColor: {r: 0.3, g: 0.85, b: 0.4, a: 1}
+  barSpeed: 8
 --- !u!1 &6045187049007687434
 GameObject:
   m_ObjectHideFlags: 0
