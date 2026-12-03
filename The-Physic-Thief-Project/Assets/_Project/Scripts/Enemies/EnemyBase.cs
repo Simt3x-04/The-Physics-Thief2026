@@ -33,6 +33,9 @@ namespace PhysicsThief.Enemies
 
         public bool IsDead { get; protected set; }
 
+        /// <summary>Fired once when the enemy dies. Used by WaveSpawner to know when a wave is cleared.</summary>
+        public event System.Action<EnemyBase> Died;
+
         /// <summary>TODO: recupera i riferimenti mancanti con GetComponent.</summary>
         protected virtual void Awake() { 
             if(healthComp == null) healthComp = GetComponent<HealthComponent>();
@@ -164,8 +167,10 @@ namespace PhysicsThief.Enemies
         public abstract void Attack();
 
         /// <summary>TODO: disattiva IA, SFX spaziale di morte, distruggi o pooling.</summary>
-        protected virtual void Die() { 
+        protected virtual void Die() {
+            if(IsDead) return;
             IsDead = true;
+            Died?.Invoke(this);
             //TODO: disattiva IA, death SFX and VFX 
         }
 
