@@ -1,4 +1,3 @@
-using PlasticPipe.PlasticProtocol.Client.Proxies;
 using UnityEngine;
 
 namespace PhysicsThief.Enemies

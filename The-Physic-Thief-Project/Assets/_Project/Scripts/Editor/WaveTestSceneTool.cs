@@ -144,7 +144,7 @@ namespace PhysicsThief.EditorTools
             return wave;
         }
 
-        private static void AddGroup(SerializedProperty groups, string prefabName, int count, float interval, float delay)
+        internal static void AddGroup(SerializedProperty groups, string prefabName, int count, float interval, float delay)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + prefabName + ".prefab");
             var enemy = prefab != null ? prefab.GetComponent<EnemyBase>() : null;
@@ -166,7 +166,7 @@ namespace PhysicsThief.EditorTools
         // ---------------------------------------------------------------- spawn points
 
         /// <summary>Spawn points on free ground around the player: rings from MinRadius to MaxRadius, facing the player.</summary>
-        private static List<Transform> CreateSpawnPoints(Transform player, Transform parent)
+        internal static List<Transform> CreateSpawnPoints(Transform player, Transform parent)
         {
             Physics.SyncTransforms();
             var result = new List<Transform>();
@@ -202,7 +202,7 @@ namespace PhysicsThief.EditorTools
         }
 
         /// <summary>Ground height from the terrain under the point (ignores roofs and trees).</summary>
-        private static bool TryGroundPoint(Vector3 flat, out Vector3 ground)
+        internal static bool TryGroundPoint(Vector3 flat, out Vector3 ground)
         {
             foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
             {
@@ -226,7 +226,7 @@ namespace PhysicsThief.EditorTools
         }
 
         /// <summary>True if an enemy-sized capsule standing on the point touches nothing but the terrain.</summary>
-        private static bool IsClear(Vector3 ground)
+        internal static bool IsClear(Vector3 ground)
         {
             Vector3 bottom = ground + Vector3.up * (ClearanceRadius + 0.2f);
             Vector3 top = ground + Vector3.up * 2f;

@@ -1,0 +1,340 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using PhysicsThief.Core;
+using PhysicsThief.Enemies;
+using PhysicsThief.Level;
+using PhysicsThief.Player;
+
+namespace PhysicsThief.EditorTools
+{
+    /// <summary>
+    /// Tools > Physics Thief > Add Gameplay To Open Scene.
+    /// Adds to a level scene (a copy of the village, with player, HUD and GameManager) everything the game needs and
+    /// that is not decoration: player spawn and checkpoints, retry, the enemy waves around the player and the final boss.
+    /// Only what is missing is added, so it is safe to run it again. Move the created objects by hand afterwards.
+    ///
+    /// Tools > Physics Thief > Make Start Load Open Scene.
+    /// Makes the Start button of the main menu load the open scene.
+    /// </summary>
+    public static class GameplaySetupTool
+    {
+        private const string MainMenuScene = "Assets/_Project/Scenes/MainMenu.unity";
+        private const string PrefabFolder = "Assets/_Project/Prefabs/Enemies/";
+        private const string CheckpointPrefab = "Assets/_Project/Prefabs/Level/Checkpoint.prefab";
+        private const string WaveFolder = "Assets/_Project/Data/Waves";
+        private const long LargeFileBytes = 50L * 1024 * 1024;   // GitHub refuses files over 100 MB
+
+        [MenuItem("Tools/Physics Thief/Add Gameplay To Open Scene", false, 41)]
+        public static void AddFromMenu()
+        {
+            Scene scene = SceneManager.GetActiveScene();
+            if (string.IsNullOrEmpty(scene.path) || scene.path == MainMenuScene)
+            {
+                Dialog("Open the level scene first (and save it once).");
+                return;
+            }
+
+            bool remove = false;
+            if (Object.FindObjectsByType<EnemyBase>(FindObjectsSortMode.None).Length > 0)
+                remove = EditorUtility.DisplayDialog("Add Gameplay",
+                    "There are enemies placed by hand in this scene. The waves spawn the enemies (and the final boss), " +
+                    "so they are usually removed.", "Remove them", "Keep them");
+
+            Dialog(Setup(scene, remove));
+        }
+
+        /// <summary>Adds the missing gameplay objects to the scene, saves it and returns a summary.</summary>
+        public static string Setup(Scene scene, bool removeHandPlacedEnemies)
+        {
+            GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+            var player = playerObject != null ? playerObject.GetComponent<PlayerController>() : null;
+            if (player == null) return "No player (tag 'Player' with a PlayerController) in this scene: nothing was added.";
+
+            Physics.SyncTransforms();
+            var report = new List<string>();
+
+            EnemyBase[] placed = Object.FindObjectsByType<EnemyBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            MathExamMiniBoss placedBoss = placed.OfType<MathExamMiniBoss>().FirstOrDefault();
+            Vector3? placedBossPosition = placedBoss != null ? placedBoss.transform.position : (Vector3?)null;
+
+            if (removeHandPlacedEnemies && placed.Length > 0)
+            {
+                int removed = 0;
+                foreach (EnemyBase enemy in placed)
+                {
+                    if (enemy == null) continue;
+                    GameObject go = PrefabUtility.IsPartOfPrefabInstance(enemy)
+                        ? PrefabUtility.GetOutermostPrefabInstanceRoot(enemy)
+                        : enemy.gameObject;
+                    Object.DestroyImmediate(go);
+                    removed++;
+                }
+                Physics.SyncTransforms();
+                report.Add($"removed {removed} enemies placed by hand");
+            }
+
+            SetUpRespawn(player, report);
+            SetUpGroundLayer(report);
+            SetUpWaves(player.transform, placedBossPosition, report);
+
+            if (Object.FindFirstObjectByType<GameManager>() == null)
+                report.Add("WARNING: no GameManager in this scene, Retry will not work when playing it directly");
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            TrackWithLfsIfLarge(scene.path, report);
+
+            string summary = $"{scene.name}: " + (report.Count > 0 ? string.Join("; ", report) : "everything was already there") + ".";
+            Debug.Log("[Gameplay Setup] " + summary);
+            return summary;
+        }
+
+        // ---------------------------------------------------------------- player spawn, checkpoints, retry
+
+        private static void SetUpRespawn(PlayerController player, List<string> report)
+        {
+            var manager = Object.FindFirstObjectByType<LevelManager>();
+            if (manager == null)
+            {
+                var root = new GameObject("LevelManager");
+                manager = root.AddComponent<LevelManager>();
+                var spawn = new GameObject("SpawnPoint").transform;
+                spawn.SetParent(root.transform, false);
+                spawn.SetPositionAndRotation(player.transform.position, Quaternion.Euler(0f, player.transform.eulerAngles.y, 0f));
+                SetReference(manager, "player", player);
+                SetReference(manager, "playerHealth", player.GetComponent<HealthComponent>());
+                SetReference(manager, "defaultSpawnPoint", spawn);
+                report.Add("added LevelManager with the player spawn");
+            }
+
+            if (manager.GetComponent<EnemyRespawner>() == null && Object.FindFirstObjectByType<EnemyRespawner>() == null)
+            {
+                manager.gameObject.AddComponent<EnemyRespawner>();
+                report.Add("added the enemy respawn on Retry");
+            }
+
+            if (Object.FindObjectsByType<Checkpoint>(FindObjectsSortMode.None).Length > 0) return;
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CheckpointPrefab);
+            if (prefab == null) { report.Add("WARNING: checkpoint prefab not found"); return; }
+
+            int placedCount = 0;
+            foreach (float angle in new[] { 0f, 120f, 240f })
+            {
+                if (placedCount == 2) break;
+                if (!TryFreePoint(player.transform.position, angle, 35f, out Vector3 point)) continue;
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, manager.gameObject.scene);
+                instance.name = "Checkpoint_" + (++placedCount);
+                instance.transform.SetParent(manager.transform, false);
+                instance.transform.position = point;
+                SetReference(instance.GetComponent<Checkpoint>(), "levelManager", manager);
+            }
+            report.Add($"added {placedCount} checkpoints (move them where you want)");
+        }
+
+        // The terrains of the village are on an unnamed layer: ground checks that use "Ground" (e.g. the Hornet) need it.
+        private static void SetUpGroundLayer(List<string> report)
+        {
+            int ground = LayerMask.NameToLayer("Ground");
+            if (ground < 0) return;
+            int moved = 0;
+            foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
+            {
+                if (terrain.gameObject.layer == ground) continue;
+                terrain.gameObject.layer = ground;
+                moved++;
+            }
+            if (moved > 0) report.Add($"moved {moved} terrains to the Ground layer");
+        }
+
+        // ---------------------------------------------------------------- waves and boss
+
+        private static void SetUpWaves(Transform player, Vector3? bossPosition, List<string> report)
+        {
+            if (Object.FindFirstObjectByType<WaveDirector>() != null) return;
+
+            WaveData first = CreateOrLoadWave("Wave_01", "Wave 1", 4, new[]
+            {
+                ("CornSoldierPrefab", 3, 1f, 0f), ("AngryCarrotPrefab", 2, 1f, 2f),
+                ("HornetPrefab", 2, 1.5f, 2f), ("SpearBeetlePrefab", 1, 0f, 3f)
+            });
+            WaveData boss = CreateOrLoadWave("Wave_Boss", "Math Exam", 1, new[] { ("MathExamPrefab", 1, 0f, 0f) });
+
+            var root = new GameObject("Waves");
+            var director = root.AddComponent<WaveDirector>();
+            var enemies = new GameObject("Enemies").transform;
+            enemies.SetParent(root.transform, false);
+
+            var waveSpawner = CreateSpawner("WaveSpawner", root.transform, enemies);
+            var points = new GameObject("SpawnPoints").transform;
+            points.SetParent(waveSpawner.transform, false);
+            List<Transform> around = WaveTestSceneTool.CreateSpawnPoints(player, points);
+            SetArray(waveSpawner, "spawnPoints", around);
+
+            var bossSpawner = CreateSpawner("BossSpawner", root.transform, enemies);
+            var bossPoint = new GameObject("BossPoint").transform;
+            bossPoint.SetParent(bossSpawner.transform, false);
+            Vector3 position;
+            if (bossPosition.HasValue)   // where the boss had been placed, put back on the ground
+                position = WaveTestSceneTool.TryGroundPoint(bossPosition.Value, out Vector3 ground) ? ground : bossPosition.Value;
+            else if (!TryFreePoint(player.position, 180f, 25f, out position)) position = player.position + Vector3.back * 25f;
+            Vector3 toPlayer = player.position - position;
+            toPlayer.y = 0f;
+            bossPoint.SetPositionAndRotation(position + Vector3.up * 0.1f,
+                toPlayer.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toPlayer) : Quaternion.identity);
+            SetArray(bossSpawner, "spawnPoints", new List<Transform> { bossPoint });
+
+            var so = new SerializedObject(director);
+            var steps = so.FindProperty("steps");
+            steps.arraySize = 2;
+            SetStep(steps.GetArrayElementAtIndex(0), waveSpawner, first);
+            SetStep(steps.GetArrayElementAtIndex(1), bossSpawner, boss);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            report.Add($"added the waves ({around.Count} spawn points around the player) and the final boss");
+        }
+
+        private static WaveSpawner CreateSpawner(string name, Transform parent, Transform enemyParent)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var spawner = go.AddComponent<WaveSpawner>();
+            var so = new SerializedObject(spawner);
+            so.FindProperty("startOnPlay").boolValue = false;   // the director starts the waves
+            so.FindProperty("enemyParent").objectReferenceValue = enemyParent;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return spawner;
+        }
+
+        private static void SetStep(SerializedProperty step, WaveSpawner spawner, WaveData wave)
+        {
+            step.FindPropertyRelative("spawner").objectReferenceValue = spawner;
+            step.FindPropertyRelative("wave").objectReferenceValue = wave;
+        }
+
+        private static WaveData CreateOrLoadWave(string file, string displayName, int maxAlive,
+            (string prefab, int count, float interval, float delay)[] groups)
+        {
+            string path = WaveFolder + "/" + file + ".asset";
+            var existing = AssetDatabase.LoadAssetAtPath<WaveData>(path);
+            if (existing != null) return existing;   // keep the tweaks
+
+            if (!AssetDatabase.IsValidFolder(WaveFolder)) AssetDatabase.CreateFolder("Assets/_Project/Data", "Waves");
+            var wave = ScriptableObject.CreateInstance<WaveData>();
+            AssetDatabase.CreateAsset(wave, path);
+            var so = new SerializedObject(wave);
+            so.FindProperty("displayName").stringValue = displayName;
+            so.FindProperty("maxAliveEnemies").intValue = maxAlive;
+            var list = so.FindProperty("groups");
+            list.arraySize = 0;
+            foreach (var g in groups) WaveTestSceneTool.AddGroup(list, g.prefab, g.count, g.interval, g.delay);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(wave);
+            return wave;
+        }
+
+        // ---------------------------------------------------------------- Start button
+
+        [MenuItem("Tools/Physics Thief/Make Start Load Open Scene", false, 42)]
+        public static void SetStartFromMenu()
+        {
+            Scene scene = SceneManager.GetActiveScene();
+            if (string.IsNullOrEmpty(scene.path) || scene.path == MainMenuScene)
+            {
+                Dialog("Open the level scene first (and save it once).");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Dialog(SetStartScene(scene));
+        }
+
+        /// <summary>Adds the scene to the build and makes it level 0 of every GameManager that can start a game.</summary>
+        public static string SetStartScene(Scene scene)
+        {
+            var build = EditorBuildSettings.scenes.ToList();
+            if (build.All(s => s.path != scene.path))
+            {
+                build.Add(new EditorBuildSettingsScene(scene.path, true));
+                EditorBuildSettings.scenes = build.ToArray();
+            }
+
+            SetFirstLevel(scene);   // used when this scene is played directly
+            Scene menu = EditorSceneManager.OpenScene(MainMenuScene, OpenSceneMode.Additive);
+            SetFirstLevel(menu);    // used by the Start button
+            EditorSceneManager.CloseScene(menu, true);
+
+            string summary = $"Start now loads '{scene.name}' (added to the Build Profiles scene list).";
+            Debug.Log("[Gameplay Setup] " + summary);
+            return summary;
+
+            void SetFirstLevel(Scene target)
+            {
+                GameManager manager = target.GetRootGameObjects()
+                    .Select(g => g.GetComponentInChildren<GameManager>(true)).FirstOrDefault(m => m != null);
+                if (manager == null) return;
+                var so = new SerializedObject(manager);
+                var levels = so.FindProperty("levelScenes");
+                if (levels.arraySize == 0) levels.arraySize = 1;
+                levels.GetArrayElementAtIndex(0).stringValue = scene.name;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorSceneManager.MarkSceneDirty(target);
+                EditorSceneManager.SaveScene(target);
+            }
+        }
+
+        // ---------------------------------------------------------------- helpers
+
+        /// <summary>A free spot on the ground at about 'distance' meters from the center, starting from 'angle' degrees.</summary>
+        private static bool TryFreePoint(Vector3 center, float angle, float distance, out Vector3 point)
+        {
+            for (int step = 0; step < 12; step++)
+            {
+                Vector3 flat = center + Quaternion.Euler(0f, angle + step * 10f, 0f) * Vector3.forward * distance;
+                if (WaveTestSceneTool.TryGroundPoint(flat, out point) && WaveTestSceneTool.IsClear(point)) return true;
+            }
+            point = default;
+            return false;
+        }
+
+        /// <summary>A large scene must go through Git LFS, otherwise GitHub rejects the push.</summary>
+        private static void TrackWithLfsIfLarge(string scenePath, List<string> report)
+        {
+            var file = new FileInfo(scenePath);
+            if (!file.Exists || file.Length < LargeFileBytes) return;
+
+            string attributes = Path.GetFullPath(Path.Combine(Application.dataPath, "../../.gitattributes"));
+            if (!File.Exists(attributes)) return;
+            string pattern = file.Name.Replace(" ", "[[:space:]]");
+            string text = File.ReadAllText(attributes);
+            if (text.Split('\n').Any(l => l.StartsWith(pattern + " ") || l.StartsWith("*.unity "))) return;
+
+            if (text.Length > 0 && !text.EndsWith("\n")) text += "\n";
+            File.WriteAllText(attributes, text + pattern + " filter=lfs diff=lfs merge=lfs -text\n");
+            report.Add($"added {file.Name} to Git LFS (commit .gitattributes together with the scene)");
+        }
+
+        private static void SetReference(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetArray(Object target, string field, List<Transform> values)
+        {
+            var so = new SerializedObject(target);
+            var array = so.FindProperty(field);
+            array.arraySize = values.Count;
+            for (int i = 0; i < values.Count; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void Dialog(string message) => EditorUtility.DisplayDialog("Physics Thief", message, "OK");
+    }
+}
