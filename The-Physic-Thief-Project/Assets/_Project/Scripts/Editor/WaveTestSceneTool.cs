@@ -101,6 +101,9 @@ namespace PhysicsThief.EditorTools
             for (int i = 0; i < points.Count; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // On-screen counter of the enemies left in the wave (finds the WaveSpawner on the same GameObject)
+            spawnerGo.AddComponent<PhysicsThief.UI.WaveCounterUI>();
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Selection.activeGameObject = spawnerGo;
