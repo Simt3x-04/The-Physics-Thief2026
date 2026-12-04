@@ -35,6 +35,8 @@ namespace PhysicsThief.Enemies
                         return;
                     }
                     owner.MoveTowards(owner.transform.position + heading, d.MoveSpeed);
+                    // Stuck against a wall or a fence: keep the new direction it found instead of walking back into it
+                    if(owner.IsDetouring) heading = owner.DetourDirection;
                     break;
                 
                 case Phase.Pausing:
