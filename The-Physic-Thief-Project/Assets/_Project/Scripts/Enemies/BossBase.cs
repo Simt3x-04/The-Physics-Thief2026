@@ -15,6 +15,12 @@ namespace PhysicsThief.Enemies{
             if(alwaysFaceTarget && target != null && !IsDead) FaceTarget(data.TurnSpeed);
         }
 
+        /// <summary>Starts the fight: the boss has no idle behaviour, so until this is called it only watches the player.</summary>
+        public void Engage(){
+            LockOnTarget();
+            stateMachine.ChangeState(CreateCombatState(), this);
+        }
+
         protected void LockOnTarget(){
             AcquireTarget();
 

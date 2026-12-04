@@ -55,6 +55,7 @@ namespace PhysicsThief.Properties.Reactors
         private Collider[] colliders;
         private bool[] originalIsTrigger;
         private ObjectTint tint;
+        private Rigidbody heldBody;
         private readonly HashSet<Component> victims = new HashSet<Component>();
         private bool consumed;   // burning / melting cannot be undone
 
@@ -133,6 +134,7 @@ namespace PhysicsThief.Properties.Reactors
                 case ThermalState.Evaporated:
                     SetRenderingOff(true);
                     SetCollidersEnabled(false);
+                    HoldBody(true);   // without colliders a free body would fall out of the map
                     break;
                 case ThermalState.Hot:
                     SetTint(hotTint);
@@ -161,6 +163,7 @@ namespace PhysicsThief.Properties.Reactors
                 case ThermalState.Evaporated:
                     SetRenderingOff(false);
                     SetCollidersEnabled(true);
+                    HoldBody(false);
                     break;
                 case ThermalState.Hot:
                     ClearTint();
@@ -210,6 +213,23 @@ namespace PhysicsThief.Properties.Reactors
         {
             if (victim is IDamageable damageable) damageable.TakeDamage(amount);
             else if (victim is HealthComponent health) health.TakeDamage(amount);
+        }
+
+        // Freezes the Rigidbody (if any) while the object is gone, then gives it back as it was.
+        private void HoldBody(bool hold)
+        {
+            if (hold)
+            {
+                Rigidbody body = GetComponent<Rigidbody>();
+                if (body == null || body.isKinematic) return;
+                body.isKinematic = true;
+                heldBody = body;
+            }
+            else if (heldBody != null)
+            {
+                heldBody.isKinematic = false;
+                heldBody = null;
+            }
         }
 
         // ---------- visual helpers ----------

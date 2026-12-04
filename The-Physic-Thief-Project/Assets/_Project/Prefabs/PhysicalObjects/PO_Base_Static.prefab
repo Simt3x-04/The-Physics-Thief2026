@@ -164,7 +164,18 @@ MonoBehaviour:
   definition: {fileID: 0}
   displayName: 
   material: 0
-  baselineProperties: []
+  baselineProperties:
+  - type: 0
+    value: 1
+  - type: 1
+    value: 0
+  - type: 2
+    value: 20
+  - type: 3
+    value: 0
+  - type: 4
+    value: 1
+  acceptsPastes: 1
 --- !u!114 &7672521464894890419
 MonoBehaviour:
   m_ObjectHideFlags: 0

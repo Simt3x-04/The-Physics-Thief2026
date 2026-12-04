@@ -1,15 +1,10 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System;
-using UnityEditor.Build;
-using NUnit.Framework;
-using UnityEditor;
-using UnityEngine.UIElements;
-using UnityEditor.Experimental.GraphView;
 
 namespace PhysicsThief.Enemies
 {
-    /// <summary>Mini-boss che lancia voti '4' e '5'. I proiettili riflessi con alta velocita'/elasticita' lo danneggiano.</summary>
+    /// <summary>Boss that throws the grades '4' and '3'. Projectiles reflected with enough speed / elasticity damage it.</summary>
     public class MathExamMiniBoss : BossBase
     {
         [SerializeField] private Transform firePoint;

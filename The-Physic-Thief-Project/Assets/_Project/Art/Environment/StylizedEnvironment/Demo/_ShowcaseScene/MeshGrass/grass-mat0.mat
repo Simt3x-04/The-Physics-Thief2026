@@ -140,17 +140,17 @@ Material:
     - _TopColorEnable1: 1
     - _TopColorEnable2: 1
     - _TransAmbient: 0
-    - _TransDirect: 1
+    - _TransDirect: 0.6
     - _TransNormal: 0.4
-    - _TransScattering: 35
+    - _TransScattering: 4
     - _TransShadow: 0
-    - _TransStrength: 2
+    - _TransStrength: 0.6
     - _TransmissionShadow: 0.5
     - _UVSec: 0
     - _Value: 0
     - _WIND: 1
     - _WindForce: 2.92
-    - _WindForceColor: 0.743
+    - _WindForceColor: 0.3
     - _WindForceColor1: 1
     - _WindSpeed: 0.2
     - _WindWavesScale: 0.45
