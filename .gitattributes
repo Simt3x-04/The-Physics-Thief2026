@@ -1,2 +1,5 @@
 *.tga filter=lfs diff=lfs merge=lfs -text
 VillageScene.unity filter=lfs diff=lfs merge=lfs -text
+GameScene.unity filter=lfs diff=lfs merge=lfs -text
+GameScene_Terrain.asset filter=lfs diff=lfs merge=lfs -text
+GameScene_Grass_*.asset filter=lfs diff=lfs merge=lfs -text

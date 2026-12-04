@@ -132,6 +132,12 @@ MonoBehaviour:
   baselineProperties:
   - type: 0
     value: 800
+  - type: 1
+    value: 0
+  - type: 2
+    value: 20
+  - type: 3
+    value: 0
   - type: 4
     value: 5
   acceptsPastes: 0
