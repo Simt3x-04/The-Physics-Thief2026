@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f947b816a49c5c4697b940b01b0ecd1, type: 3}
+  m_Name: Wave_Test
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.WaveData
+  displayName: Test Wave
+  maxAliveEnemies: 4
+  groups:
+  - enemyPrefab: {fileID: 8413676381993560313, guid: 15a7fecb3c4bf194f82d77ed57fc05a4, type: 3}
+    count: 3
+    spawnInterval: 1
+    delayBeforeGroup: 0
+  - enemyPrefab: {fileID: 793317266667570282, guid: 744bef8498798ad4eb1829e868060c42, type: 3}
+    count: 2
+    spawnInterval: 1
+    delayBeforeGroup: 2
+  - enemyPrefab: {fileID: 5526525137119442671, guid: e785cc55f6bac2143a9c35519f1744a1, type: 3}
+    count: 2
+    spawnInterval: 1.5
+    delayBeforeGroup: 2
+  - enemyPrefab: {fileID: 5761647087127931912, guid: 280e8d2c6157250439aa98ed5f964009, type: 3}
+    count: 1
+    spawnInterval: 0
+    delayBeforeGroup: 3

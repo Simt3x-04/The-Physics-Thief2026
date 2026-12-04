@@ -55,6 +55,9 @@ namespace PhysicsThief.Enemies
 
         public bool IsDead { get; protected set; }
 
+        /// <summary>Fired once when the enemy dies. Used by WaveSpawner to know when a wave is cleared.</summary>
+        public event System.Action<EnemyBase> Died;
+
         /// <summary>Fetches the missing references and sets up the health from the enemy data.</summary>
         protected virtual void Awake() { 
             if(healthComp == null) healthComp = GetComponent<HealthComponent>();
@@ -241,6 +244,7 @@ namespace PhysicsThief.Enemies
             }
             enabled = false;
             Destroy(gameObject, deathDelay);
+            Died?.Invoke(this);
             // TODO: death sound and effects (EnemyData.DeathSfx / DeathVfx).
         }
 
