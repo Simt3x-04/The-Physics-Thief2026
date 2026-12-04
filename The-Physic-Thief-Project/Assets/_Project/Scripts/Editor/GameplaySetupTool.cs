@@ -27,6 +27,11 @@ namespace PhysicsThief.EditorTools
         private const string PrefabFolder = "Assets/_Project/Prefabs/Enemies/";
         private const string CheckpointPrefab = "Assets/_Project/Prefabs/Level/Checkpoint.prefab";
         private const string WaveFolder = "Assets/_Project/Data/Waves";
+        private const int SpawnPointCount = 8;
+        private const float MinRadius = 15f;          // from the player
+        private const float MaxRadius = 30f;
+        private const float MinPointSpacing = 5f;     // between two spawn points
+        private const float ClearanceRadius = 0.6f;   // free space needed for an enemy
         private const long LargeFileBytes = 50L * 1024 * 1024;   // GitHub refuses files over 100 MB
 
         [MenuItem("Tools/Physics Thief/Add Gameplay To Open Scene", false, 41)]
@@ -174,7 +179,14 @@ namespace PhysicsThief.EditorTools
             var waveSpawner = CreateSpawner("WaveSpawner", root.transform, enemies);
             var points = new GameObject("SpawnPoints").transform;
             points.SetParent(waveSpawner.transform, false);
-            List<Transform> around = WaveTestSceneTool.CreateSpawnPoints(player, points);
+            List<Transform> around = CreateSpawnPoints(player, points);
+            // no enemy may appear at the bottom of a pond (ground below the sea level)
+            for (int i = around.Count - 1; i >= 0; i--)
+            {
+                if (around[i].position.y > -0.5f) continue;
+                Object.DestroyImmediate(around[i].gameObject);
+                around.RemoveAt(i);
+            }
             SetArray(waveSpawner, "spawnPoints", around);
 
             var bossSpawner = CreateSpawner("BossSpawner", root.transform, enemies);
@@ -182,7 +194,7 @@ namespace PhysicsThief.EditorTools
             bossPoint.SetParent(bossSpawner.transform, false);
             Vector3 position;
             if (bossPosition.HasValue)   // where the boss had been placed, put back on the ground
-                position = WaveTestSceneTool.TryGroundPoint(bossPosition.Value, out Vector3 ground) ? ground : bossPosition.Value;
+                position = TryGroundPoint(bossPosition.Value, out Vector3 ground) ? ground : bossPosition.Value;
             else if (!TryFreePoint(player.position, 180f, 25f, out position)) position = player.position + Vector3.back * 25f;
             Vector3 toPlayer = player.position - position;
             toPlayer.y = 0f;
@@ -233,7 +245,7 @@ namespace PhysicsThief.EditorTools
             so.FindProperty("maxAliveEnemies").intValue = maxAlive;
             var list = so.FindProperty("groups");
             list.arraySize = 0;
-            foreach (var g in groups) WaveTestSceneTool.AddGroup(list, g.prefab, g.count, g.interval, g.delay);
+            foreach (var g in groups) AddGroup(list, g.prefab, g.count, g.interval, g.delay);
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(wave);
             return wave;
@@ -296,7 +308,7 @@ namespace PhysicsThief.EditorTools
             for (int step = 0; step < 12; step++)
             {
                 Vector3 flat = center + Quaternion.Euler(0f, angle + step * 10f, 0f) * Vector3.forward * distance;
-                if (WaveTestSceneTool.TryGroundPoint(flat, out point) && WaveTestSceneTool.IsClear(point)) return true;
+                if (TryGroundPoint(flat, out point) && IsClear(point)) return true;
             }
             point = default;
             return false;
@@ -333,6 +345,97 @@ namespace PhysicsThief.EditorTools
             array.arraySize = values.Count;
             for (int i = 0; i < values.Count; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // ---------------------------------------------------------------- spawn points around the player
+
+        private static void AddGroup(SerializedProperty groups, string prefabName, int count, float interval, float delay)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + prefabName + ".prefab");
+            var enemy = prefab != null ? prefab.GetComponent<EnemyBase>() : null;
+            if (enemy == null)
+            {
+                Debug.LogWarning($"[Gameplay Setup] {PrefabFolder}{prefabName}.prefab missing or without an EnemyBase: group skipped");
+                return;
+            }
+
+            int i = groups.arraySize;
+            groups.arraySize++;
+            var g = groups.GetArrayElementAtIndex(i);
+            g.FindPropertyRelative("enemyPrefab").objectReferenceValue = enemy;
+            g.FindPropertyRelative("count").intValue = count;
+            g.FindPropertyRelative("spawnInterval").floatValue = interval;
+            g.FindPropertyRelative("delayBeforeGroup").floatValue = delay;
+        }
+
+        /// <summary>Spawn points on free ground around the player: rings from MinRadius to MaxRadius, facing the player.</summary>
+        private static List<Transform> CreateSpawnPoints(Transform player, Transform parent)
+        {
+            Physics.SyncTransforms();
+            var result = new List<Transform>();
+            var used = new List<Vector3>();
+
+            for (float radius = MinRadius; radius <= MaxRadius && used.Count < SpawnPointCount; radius += 5f)
+            {
+                for (int step = 0; step < 24 && used.Count < SpawnPointCount; step++)
+                {
+                    // Offset every ring so the points do not line up
+                    float angle = (step * 15f + radius * 7f) * Mathf.Deg2Rad;
+                    Vector3 flat = player.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+
+                    if (!TryGroundPoint(flat, out Vector3 ground)) continue;
+                    if (!IsClear(ground)) continue;
+                    if (used.Exists(u => Vector3.Distance(u, ground) < MinPointSpacing)) continue;
+
+                    used.Add(ground);
+                }
+            }
+
+            for (int i = 0; i < used.Count; i++)
+            {
+                var t = new GameObject($"SpawnPoint_{i + 1:00}").transform;
+                t.SetParent(parent, false);
+                t.position = used[i] + Vector3.up * 0.1f;
+                Vector3 toPlayer = player.position - used[i];
+                toPlayer.y = 0f;
+                if (toPlayer.sqrMagnitude > 0.01f) t.rotation = Quaternion.LookRotation(toPlayer);
+                result.Add(t);
+            }
+            return result;
+        }
+
+        /// <summary>Ground height from the terrain under the point (ignores roofs and trees).</summary>
+        private static bool TryGroundPoint(Vector3 flat, out Vector3 ground)
+        {
+            foreach (Terrain terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
+            {
+                Vector3 origin = terrain.transform.position;
+                Vector3 size = terrain.terrainData.size;
+                if (flat.x < origin.x || flat.x > origin.x + size.x || flat.z < origin.z || flat.z > origin.z + size.z) continue;
+
+                ground = new Vector3(flat.x, origin.y + terrain.SampleHeight(flat), flat.z);
+                return true;
+            }
+
+            // No terrain here: raycast down
+            if (Physics.Raycast(flat + Vector3.up * 50f, Vector3.down, out RaycastHit hit, 200f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                ground = hit.point;
+                return true;
+            }
+
+            ground = default;
+            return false;
+        }
+
+        /// <summary>True if an enemy-sized capsule standing on the point touches nothing but the terrain.</summary>
+        private static bool IsClear(Vector3 ground)
+        {
+            Vector3 bottom = ground + Vector3.up * (ClearanceRadius + 0.2f);
+            Vector3 top = ground + Vector3.up * 2f;
+            foreach (Collider c in Physics.OverlapCapsule(bottom, top, ClearanceRadius, ~0, QueryTriggerInteraction.Ignore))
+                if (!(c is TerrainCollider)) return false;
+            return true;
         }
 
         private static void Dialog(string message) => EditorUtility.DisplayDialog("Physics Thief", message, "OK");

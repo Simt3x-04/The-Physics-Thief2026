@@ -108,15 +108,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2784996565864177717, guid: 4da4f117704f22a408e891f70693f8bb, type: 3}
       propertyPath: baselineProperties.Array.size
-      value: 3
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 2784996565864177717, guid: 4da4f117704f22a408e891f70693f8bb, type: 3}
       propertyPath: baselineProperties.Array.data[1].type
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2784996565864177717, guid: 4da4f117704f22a408e891f70693f8bb, type: 3}
       propertyPath: baselineProperties.Array.data[2].type
-      value: 4
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 2784996565864177717, guid: 4da4f117704f22a408e891f70693f8bb, type: 3}
       propertyPath: baselineProperties.Array.data[0].value
@@ -124,11 +124,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2784996565864177717, guid: 4da4f117704f22a408e891f70693f8bb, type: 3}
       propertyPath: baselineProperties.Array.data[1].value
-      value: 20
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2784996565864177717, guid: 4da4f117704f22a408e891f70693f8bb, type: 3}
       propertyPath: baselineProperties.Array.data[2].value
-      value: 1
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 3756635416280452194, guid: 4da4f117704f22a408e891f70693f8bb, type: 3}
       propertyPath: m_Enabled

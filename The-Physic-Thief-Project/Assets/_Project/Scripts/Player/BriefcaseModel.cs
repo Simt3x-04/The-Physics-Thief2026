@@ -38,9 +38,8 @@ namespace PhysicsThief.Player
         public BriefcaseModel(int startingSlots = 2)
         {
             UnlockedSlots = Math.Max(1, Math.Min(startingSlots, MaxSlotCount));
-            unlockedAttributes.Add(AttributeType.Mass);
-            unlockedAttributes.Add(AttributeType.Velocity);
-            unlockedAttributes.Add(AttributeType.Hardness);
+            // every attribute can be copied from the start; only the slots are earned, with the power-ups
+            foreach (AttributeType type in (AttributeType[])Enum.GetValues(typeof(AttributeType))) unlockedAttributes.Add(type);
         }
 
         public bool IsAttributeUnlocked(AttributeType type)
