@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f947b816a49c5c4697b940b01b0ecd1, type: 3}
+  m_Name: Wave_Boss
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.WaveData
+  displayName: Math Exam
+  maxAliveEnemies: 1
+  groups:
+  - enemyPrefab: {fileID: 184656478940125139, guid: 3f52291a255abcf4fa6f73f45f497174, type: 3}
+    count: 1
+    spawnInterval: 0
+    delayBeforeGroup: 0

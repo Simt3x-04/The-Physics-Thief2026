@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8edfab2d412b14780a721f9dd2b35d4b, type: 3}
+  m_Name: MathExamData
+  m_EditorClassIdentifier: Assembly-CSharp::PhysicsThief.Enemies.MathExamData
+  displayName: Math Exam
+  icon: {fileID: 0}
+  prefab: {fileID: 0}
+  maxHP: 200
+  moveSpeed: 5
+  damageReduction: 0
+  attackDamage: 20
+  attackRange: 200
+  attackCooldown: 5
+  detectionRange: 1000
+  loseTargetRange: 1000
+  viewAngle: 120
+  loseSightTime: 200
+  mass: 0.01
+  roamRadius: 200
+  roamPauseTime: 0
+  turnSpeed: 120
+  hitSfx: {fileID: 0}
+  deathSfx: {fileID: 0}
+  deathVfx: {fileID: 0}
+  gradeFourPrefab: {fileID: 1000953645881255466, guid: d76fa669d9694a34aa7059d42933597e, type: 3}
+  gradeThreePrefab: {fileID: 1881332803980903429, guid: 32db4e9996e8460fb5c9ac53c4d653f6, type: 3}
+  gradeThreeDamage: 15
+  gradeFourDamage: 25
+  phaseTwoHPPercentage: 0.5
+  phaseTwoSpeedMult: 1.5
+  attackInterval: 2.5
+  patternCycle: 000000000000000001000000000000000000000002000000
+  spreadCountPhaseOne: 3
+  spreadCountPhaseTwo: 5
+  spreadAngle: 15
+  radialCount: 12
+  radialSpawnRadius: 1
+  minReflectedSpeed: 10
+  minReflectedElasticity: 0.5
+  reflectedDamageMultiplier: 1.5
