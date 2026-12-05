@@ -45,6 +45,13 @@ namespace PhysicsThief.Level
         [SerializeField] private bool debugKillKeyEnabled = true;
         [SerializeField] private Key debugKillKey = Key.N;
 
+        // How often the alive enemies are checked for having left the playable space.
+        private const float RescueInterval = 1f;
+        private const float BuriedDepth = 0.7f;     // pivot this far under the terrain: no way back on its own
+        private const float BottomOfWorld = -50f;
+
+        private float rescueTimer;
+
         private readonly List<EnemyBase> alive = new List<EnemyBase>();
         private readonly List<Transform> candidates = new List<Transform>();
         private readonly Dictionary<Transform, float> lastUsedTime = new Dictionary<Transform, float>();
@@ -84,6 +91,67 @@ namespace PhysicsThief.Level
             // Safety net: enemies destroyed without dying (fell out of the map, despawned) still count as gone
             if (!IsRunning) return;
             if (alive.RemoveAll(e => e == null) > 0) CheckCompleted();
+
+            rescueTimer += Time.deltaTime;
+            if (rescueTimer < RescueInterval) return;
+            rescueTimer = 0f;
+            RescueLostEnemies();
+        }
+
+        /// <summary>
+        /// An enemy that ended up under the ground or fell out of the map could never be found, and the wave would never
+        /// end: it is brought back to a spawn point.
+        /// </summary>
+        private void RescueLostEnemies()
+        {
+            foreach (EnemyBase e in alive)
+            {
+                if (e == null || e.IsDead) continue;
+                Vector3 position = e.transform.position;
+                bool buried = TrySurface(position, out float surface) && position.y < surface - BuriedDepth;
+                if (!buried && position.y > BottomOfWorld) continue;
+
+                Transform point = PickSpawnPoint();
+                Vector3 target = OnSurface(point.position);
+                e.Relocate(target);
+                PlaceOnGround(e, target.y);
+                e.Relocate(e.transform.position);
+                Debug.LogWarning($"[WaveSpawner] {e.name} was lost at {position}: moved back to {point.name}.", e);
+            }
+        }
+
+        private static bool TrySurface(Vector3 position, out float height)
+        {
+            foreach (Terrain terrain in Terrain.activeTerrains)
+            {
+                Vector3 local = position - terrain.transform.position;
+                Vector3 size = terrain.terrainData.size;
+                if (local.x < 0f || local.z < 0f || local.x > size.x || local.z > size.z) continue;
+                height = terrain.transform.position.y + terrain.SampleHeight(position);
+                return true;
+            }
+            height = 0f;
+            return false;
+        }
+
+        /// <summary>The spawn position, lifted onto the terrain if the point was placed below it.</summary>
+        private static Vector3 OnSurface(Vector3 point)
+        {
+            if (TrySurface(point, out float surface)) point.y = Mathf.Max(point.y, surface);
+            return point;
+        }
+
+        /// <summary>False if scenery (a wall, a train) stands where the body of the enemy would appear.</summary>
+        private static bool IsClear(Transform point)
+        {
+            Vector3 feet = OnSurface(point.position);
+            foreach (Collider c in Physics.OverlapCapsule(feet + Vector3.up * 0.8f, feet + Vector3.up * 1.4f, 0.45f, ~0,
+                                                          QueryTriggerInteraction.Ignore))
+            {
+                if (c is TerrainCollider || c.attachedRigidbody != null || c.GetComponentInParent<HealthComponent>() != null) continue;
+                return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -202,8 +270,10 @@ namespace PhysicsThief.Level
         private void Spawn(EnemyBase prefab)
         {
             Transform point = PickSpawnPoint();
-            EnemyBase enemy = Instantiate(prefab, point.position, point.rotation, enemyParent);
-            PlaceOnGround(enemy, point.position.y);
+            // On the surface before it wakes up: a flying enemy measures its height from where it appears.
+            Vector3 position = OnSurface(point.position);
+            EnemyBase enemy = Instantiate(prefab, position, point.rotation, enemyParent);
+            PlaceOnGround(enemy, position.y);
 
             enemy.Died += OnEnemyDied;
             alive.Add(enemy);
@@ -241,10 +311,12 @@ namespace PhysicsThief.Level
                 if (found != null) player = found.transform;
             }
 
-            // From best to worst. Staying away from the player matters more than avoiding a stack.
-            if (!CollectCandidates(p => FarFromPlayer(p) && IsFree(p)) &&
-                !CollectCandidates(FarFromPlayer) &&
-                !CollectCandidates(IsFree))
+            // From best to worst. A point inside the scenery is the last resort; then staying away from the player
+            // matters more than avoiding a stack.
+            if (!CollectCandidates(p => IsClear(p) && FarFromPlayer(p) && IsFree(p)) &&
+                !CollectCandidates(p => IsClear(p) && FarFromPlayer(p)) &&
+                !CollectCandidates(p => IsClear(p) && IsFree(p)) &&
+                !CollectCandidates(IsClear))
                 CollectCandidates(p => true);
 
             Transform chosen = candidates[UnityEngine.Random.Range(0, candidates.Count)];

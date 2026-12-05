@@ -28,7 +28,7 @@ MonoBehaviour:
   mass: 0.01
   roamRadius: 200
   roamPauseTime: 0
-  turnSpeed: 1.5
+  turnSpeed: 120
   hitSfx: {fileID: 0}
   deathSfx: {fileID: 0}
   deathVfx: {fileID: 0}

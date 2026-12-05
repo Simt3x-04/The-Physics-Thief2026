@@ -203,6 +203,18 @@ namespace PhysicsThief.Enemies
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), turnSpeed*Time.deltaTime);
         }
 
+        /// <summary>Puts the enemy somewhere else, at rest; it also becomes the center of its roaming.</summary>
+        public virtual void Relocate(Vector3 position)
+        {
+            transform.position = position;
+            HomePosition = position;
+            if (rb != null)
+            {
+                rb.position = position;
+                if (!rb.isKinematic) rb.linearVelocity = Vector3.zero;
+            }
+        }
+
         /// <summary>Raised every time the enemy attacks (used by the animation scripts).</summary>
         public event System.Action OnAttack;
 

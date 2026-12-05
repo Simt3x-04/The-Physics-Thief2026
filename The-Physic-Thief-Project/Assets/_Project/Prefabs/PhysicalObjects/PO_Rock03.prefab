@@ -12,6 +12,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Model
       objectReference: {fileID: 0}
+    - target: {fileID: 183307056499084437, guid: e67f46aa846f93c42b00f7cc7132733e, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 4294967291
+      objectReference: {fileID: 0}
     - target: {fileID: 702821470769976879, guid: e67f46aa846f93c42b00f7cc7132733e, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.0058898926

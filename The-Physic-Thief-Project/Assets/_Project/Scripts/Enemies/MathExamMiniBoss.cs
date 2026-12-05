@@ -42,6 +42,21 @@ namespace PhysicsThief.Enemies
         {
             base.Update();
             UpdatePhase();
+            Follow();
+        }
+
+        // The exam shoots from very far, so the combat state never walks: here it keeps coming after a player who
+        // moves away. It runs after the state, which has just stopped the body.
+        private void Follow()
+        {
+            if(IsDead || IsFrozen || IsLaunched || target == null) return;
+            if(!(stateMachine.Current is CombatState)) return;   // only once the fight has started
+
+            Vector3 away = target.position - transform.position;
+            away.y = 0f;
+            if(away.magnitude <= examData.FollowDistance) return;
+
+            MoveTowards(target.position, examData.FollowSpeed * SpeedMult);
         }
 
         private void UpdatePhase()
