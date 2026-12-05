@@ -167,7 +167,7 @@ namespace PhysicsThief.EditorTools
             WaveData first = CreateOrLoadWave("Wave_01", "Wave 1", 4, new[]
             {
                 ("CornSoldierPrefab", 3, 1f, 0f), ("AngryCarrotPrefab", 2, 1f, 2f),
-                ("HornetPrefab", 2, 1.5f, 2f), ("SpearBeetlePrefab", 1, 0f, 3f)
+                ("HornetPrefab", 2, 1.5f, 2f)   // SpearBeetle left out until it is fully implemented
             });
             WaveData boss = CreateOrLoadWave("Wave_Boss", "Math Exam", 1, new[] { ("MathExamPrefab", 1, 0f, 0f) });
 

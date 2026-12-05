@@ -32,8 +32,8 @@ MonoBehaviour:
   hitSfx: {fileID: 0}
   deathSfx: {fileID: 0}
   deathVfx: {fileID: 0}
-  gradeFourPrefab: {fileID: 4462929263966746478, guid: c7bd766e0d4380442a83b5dcc0c89fff, type: 3}
-  gradeThreePrefab: {fileID: 4462929263966746478, guid: c7bd766e0d4380442a83b5dcc0c89fff, type: 3}
+  gradeFourPrefab: {fileID: 1000953645881255466, guid: d76fa669d9694a34aa7059d42933597e, type: 3}
+  gradeThreePrefab: {fileID: 1881332803980903429, guid: 32db4e9996e8460fb5c9ac53c4d653f6, type: 3}
   gradeThreeDamage: 15
   gradeFourDamage: 25
   phaseTwoHPPercentage: 0.5
