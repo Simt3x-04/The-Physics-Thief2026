@@ -3,19 +3,21 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using PhysicsThief.Level;
+using PhysicsThief.Enemies;
 
 namespace PhysicsThief.UI
 {
     /// <summary>
     /// On-screen wave counter: while a wave runs it shows how many of its enemies are still left to defeat
     /// (alive + not spawned yet), then "Wave cleared!" for a few seconds when the last one dies.
-    /// It builds its own screen-space canvas, so it only needs a WaveSpawner: put it on the WaveSpawner's GameObject,
-    /// or anywhere and assign the spawner.
+    /// When a boss spawns it shows "A boss has spawned!" instead, for as long as the boss is alive.
+    /// It builds its own screen-space canvas and follows every WaveSpawner of the scene (the waves and the boss
+    /// use different spawners), so it can sit on any GameObject, e.g. the WaveSpawner's.
     /// </summary>
     public class WaveCounterUI : MonoBehaviour
     {
-        [Tooltip("The spawner to follow. If empty: the WaveSpawner on this GameObject, otherwise the first one in the scene.")]
-        [SerializeField] private WaveSpawner spawner;
+        [Tooltip("The spawners to follow. If empty: every WaveSpawner in the scene (waves and boss).")]
+        [SerializeField] private WaveSpawner[] spawners;
 
         [Header("Look")]
         [Tooltip("Font of the counter. If empty, TextMeshPro's default font (the same one the HUD uses).")]
@@ -33,11 +35,17 @@ namespace PhysicsThief.UI
         [SerializeField] private string clearedText = "Wave cleared!";
         [SerializeField] private float clearedDuration = 3f;
 
+        [Header("Boss")]
+        [SerializeField] private string bossText = "A boss has spawned!";
+        [SerializeField] private Color bossColor = new Color(0.95f, 0.25f, 0.25f, 1f);
+
         private TextMeshProUGUI label;
         private CanvasGroup group;
         private Coroutine clearedRoutine;
         private int shownLeft = -1;
         private int shownTotal = -1;
+        private WaveSpawner spawner;   // the spawner whose wave is running now
+        private BossBase boss;         // the boss of the running wave, while it is alive
 
         /// <summary>Enemies of the current wave not defeated yet: alive ones plus the ones still waiting to spawn.</summary>
         public int EnemiesLeft => spawner != null && spawner.IsRunning ? spawner.AliveCount + spawner.RemainingToSpawn : 0;
@@ -47,9 +55,9 @@ namespace PhysicsThief.UI
 
         private void Awake()
         {
-            if (spawner == null) spawner = GetComponent<WaveSpawner>();
-            if (spawner == null) spawner = FindFirstObjectByType<WaveSpawner>();
-            if (spawner == null) Debug.LogWarning("[WaveCounterUI] No WaveSpawner found: the counter stays hidden.", this);
+            if (spawners == null || spawners.Length == 0)
+                spawners = FindObjectsByType<WaveSpawner>(FindObjectsSortMode.None);
+            if (spawners.Length == 0) Debug.LogWarning("[WaveCounterUI] No WaveSpawner found: the counter stays hidden.", this);
 
             BuildUI();
             Hide();
@@ -57,16 +65,24 @@ namespace PhysicsThief.UI
 
         private void OnEnable()
         {
-            if (spawner == null) return;
-            spawner.WaveStarted += OnWaveStarted;
-            spawner.WaveCompleted += OnWaveCompleted;
+            foreach (WaveSpawner s in spawners)
+            {
+                if (s == null) continue;
+                s.WaveStarted += OnWaveStarted;
+                s.WaveCompleted += OnWaveCompleted;
+                s.EnemySpawned += OnEnemySpawned;
+            }
         }
 
         private void OnDisable()
         {
-            if (spawner == null) return;
-            spawner.WaveStarted -= OnWaveStarted;
-            spawner.WaveCompleted -= OnWaveCompleted;
+            foreach (WaveSpawner s in spawners)
+            {
+                if (s == null) continue;
+                s.WaveStarted -= OnWaveStarted;
+                s.WaveCompleted -= OnWaveCompleted;
+                s.EnemySpawned -= OnEnemySpawned;
+            }
         }
 
         private void OnDestroy()
@@ -77,13 +93,35 @@ namespace PhysicsThief.UI
         private void Start()
         {
             // The wave may have started before this component subscribed (Start On Play runs in the spawner's Start)
-            if (spawner != null && spawner.IsRunning) OnWaveStarted(spawner.CurrentWave);
+            foreach (WaveSpawner s in spawners)
+            {
+                if (s == null || !s.IsRunning) continue;
+                OnWaveStarted(s.CurrentWave);
+                foreach (EnemyBase e in s.AliveEnemies) OnEnemySpawned(e);
+                break;
+            }
         }
 
         private void Update()
         {
+            if (spawner == null || !spawner.IsRunning)
+            {
+                spawner = null;
+                foreach (WaveSpawner s in spawners)
+                    if (s != null && s.IsRunning) { spawner = s; break; }
+            }
             // Polling keeps the number right whatever changes it: spawns, kills, enemies destroyed without dying
-            if (spawner == null || !spawner.IsRunning || spawner.CurrentWave == null) return;
+            if (spawner == null || spawner.CurrentWave == null) return;
+
+            if (boss != null && !boss.IsDead)
+            {
+                if (shownLeft == -2) return;   // boss message already shown
+                shownLeft = shownTotal = -2;
+                label.color = bossColor;
+                label.text = bossText;
+                return;
+            }
+            boss = null;
 
             int left = EnemiesLeft;
             int total = spawner.CurrentWave.TotalEnemies;
@@ -101,12 +139,20 @@ namespace PhysicsThief.UI
             if (clearedRoutine != null) StopCoroutine(clearedRoutine);
             clearedRoutine = null;
             shownLeft = shownTotal = -1;   // force a refresh in the next Update
+            boss = null;
+            spawner = null;                // picked again in Update: the one that is running now
             group.alpha = 1f;
+        }
+
+        private void OnEnemySpawned(EnemyBase enemy)
+        {
+            if (enemy is BossBase b && !b.IsDead) boss = b;
         }
 
         private void OnWaveCompleted(WaveData wave)
         {
             if (clearedRoutine != null) StopCoroutine(clearedRoutine);
+            boss = null;
             clearedRoutine = StartCoroutine(ShowCleared());
         }
 
