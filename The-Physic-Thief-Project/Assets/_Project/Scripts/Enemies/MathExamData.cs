@@ -36,6 +36,12 @@ namespace PhysicsThief.Enemies
         [SerializeField] private int radialCount = 12;
         [SerializeField] private float radialSpawnRadius = 1f;
 
+        [Header("Following")]
+        [Tooltip("During the fight the exam walks after the player when farther than this (meters).")]
+        [SerializeField] private float followDistance = 14f;
+        [Tooltip("Speed (m/s) while following. Gino walks at 7: he can still get away.")]
+        [SerializeField] private float followSpeed = 2.5f;
+
         [Header("ReflectedProj")]
         [SerializeField] float minReflectedSpeed = 10f;
         [SerializeField] float minReflectedElasticity = 0.5f;
@@ -49,6 +55,8 @@ namespace PhysicsThief.Enemies
         public BossAttackPattern[] PatternCycle => patternCycle;
         public float SpreadAngle => spreadAngle;
         public int RadialCount => radialCount;
+        public float FollowDistance => followDistance;
+        public float FollowSpeed => followSpeed;
         public float RadialSpawnRadius => radialSpawnRadius;
         public float MinReflectedSpeed => minReflectedSpeed;
         public float MinReflectedElasticity => minReflectedElasticity;
@@ -70,6 +78,8 @@ namespace PhysicsThief.Enemies
             spreadCountPhaseTwo = Mathf.Max(1, spreadCountPhaseTwo);
             spreadAngle = Mathf.Clamp(spreadAngle, 0f, 90f);
             radialCount = Mathf.Max(1, radialCount);
+            followDistance = Mathf.Max(0f, followDistance);
+            followSpeed = Mathf.Max(0f, followSpeed);
             radialSpawnRadius = Mathf.Max(0f, radialSpawnRadius);
             minReflectedSpeed = Mathf.Max(0f, minReflectedSpeed);
             minReflectedElasticity = Mathf.Max(0f, minReflectedElasticity);

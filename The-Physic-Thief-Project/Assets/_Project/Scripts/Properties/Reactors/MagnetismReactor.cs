@@ -8,8 +8,8 @@ namespace PhysicsThief.Properties.Reactors
     /// It uses the CURRENT value, base or pasted: a natural magnet (the Magnet, the Asteroid) always attracts, and a
     /// pasted magnetism turns any object into a magnet until it expires.
     /// Pulled objects need a Rigidbody. Their mass matters, so Mass and Magnetism combine: light objects fly to the
-    /// magnet, a 20 kg crate slides, a 600 kg block stays put (see 'Mass Influence'). Metal objects without a
-    /// Rigidbody (gates, walls) simply stay where they are.
+    /// magnet, a 20 kg crate slides, an anvil is dragged by a strong field, a 600 kg block stays put (see 'Mass
+    /// Influence' and 'Heavy metal'). Metal objects without a Rigidbody (gates, walls) simply stay where they are.
     /// Stripping enemy shields and helmets is up to the enemy scripts (EnemyBase.OnPhysicsAltered), not this reactor.
     /// </summary>
     public class MagnetismReactor : ReactorBase
@@ -39,17 +39,34 @@ namespace PhysicsThief.Properties.Reactors
         [SerializeField] private float stopDistance = 0.6f;
         [SerializeField] private LayerMask attractionLayers = ~0;
 
+        [Header("Heavy metal (anvils)")]
+        [Tooltip("A field of at least this strength (tesla) drags heavy metal too, instead of losing to friction.")]
+        [SerializeField, Min(0f)] private float heavyPullField = 1f;
+        [Tooltip("Metal heavier than this (kg) gets no help: it stays put.")]
+        [SerializeField, Min(0f)] private float heaviestDragged = 400f;
+        [Tooltip("The least pull (m/s^2) a strong field gives to metal up to that mass. Friction on the ground takes about 6.")]
+        [SerializeField, Min(0f)] private float heavyPullAcceleration = 11f;
+
+        [Header("Contact")]
+        [Tooltip("What reaches the magnet is held there instead of being pushed on: this is how fast (m/s^2) it is braked.")]
+        [SerializeField, Min(0f)] private float holdBraking = 40f;
+
         [Header("Tint of a pasted magnetism (placeholder visual)")]
         [SerializeField] private Color magnetTint = new Color(0.72f, 0.6f, 1f, 1f);
 
-        private readonly Collider[] buffer = new Collider[64];
+        // Large: fences, trees and apples around a magnet must not crowd out the metal.
+        private const float ContactGap = 0.03f;
+
+        private readonly Collider[] buffer = new Collider[256];
         private readonly HashSet<Rigidbody> pulled = new HashSet<Rigidbody>();
         private ObjectTint tint;
+        private Collider body;
 
         protected override void Awake()
         {
             base.Awake();
             tint = ObjectTint.For(gameObject);
+            body = GetComponentInChildren<Collider>();
         }
 
         protected override void OnDisable()
@@ -74,34 +91,60 @@ namespace PhysicsThief.Properties.Reactors
             if (field < minimumField) return;
 
             float radius = radiusPerTesla * field;
-            Vector3 center = transform.position;
+            // Pull toward the middle of the body, not toward the feet of an enemy (that would press objects into the ground).
+            Vector3 center = body != null && body.enabled && !body.isTrigger ? body.bounds.center : transform.position;
             int count = Physics.OverlapSphereNonAlloc(center, radius, buffer, attractionLayers, QueryTriggerInteraction.Ignore);
 
             pulled.Clear();
             for (int i = 0; i < count; i++)
             {
                 Collider other = buffer[i];
-                Rigidbody body = other.attachedRigidbody;
-                if (body == null || body.isKinematic) continue;      // only free bodies can be pulled
+                Rigidbody metal = other.attachedRigidbody;
+                if (metal == null || metal.isKinematic) continue;    // only free bodies can be pulled
                 if (other.transform.IsChildOf(transform)) continue;  // not ourselves
-                if (!pulled.Add(body)) continue;                     // one pull per body per physics step
+                if (!pulled.Add(metal)) continue;                    // one pull per body per physics step
 
                 PhysicalObject target = other.GetComponentInParent<PhysicalObject>();
                 if (target == null || target.GetMaterial() != MaterialTag.Metal) continue;   // only metal is attracted
 
-                Vector3 toMagnet = center - body.position;
+                Vector3 toMagnet = center - metal.worldCenterOfMass;
                 float distance = toMagnet.magnitude;
                 if (distance < stopDistance) continue;
+
+                // Already touching: no more pull (a heavy anvil would bulldoze a light enemy across the map). It holds on.
+                if (Touches(other, center))
+                {
+                    Vector3 own = body.attachedRigidbody != null ? body.attachedRigidbody.linearVelocity : Vector3.zero;
+                    metal.linearVelocity = Vector3.MoveTowards(metal.linearVelocity, own, holdBraking * Time.fixedDeltaTime);
+                    continue;
+                }
 
                 // Stronger when close (never below edgeStrength) and weaker on heavy objects.
                 float closeness = 1f - Mathf.Clamp01(distance / radius);
                 float falloff = Mathf.Lerp(edgeStrength, 1f, closeness);
-                float massFactor = Mathf.Pow(referenceMass / Mathf.Max(body.mass, 0.01f), massInfluence);
+                float massFactor = Mathf.Pow(referenceMass / Mathf.Max(metal.mass, 0.01f), massInfluence);
                 float acceleration = Mathf.Min(accelerationPerTesla * field * falloff * massFactor, maxAcceleration);
+                if (field >= heavyPullField && metal.mass <= heaviestDragged) acceleration = Mathf.Max(acceleration, heavyPullAcceleration);
 
                 // Acceleration mode ignores mass, which is already accounted for in massFactor.
-                body.AddForce(toMagnet / distance * acceleration, ForceMode.Acceleration);
+                metal.AddForce(toMagnet / distance * acceleration, ForceMode.Acceleration);
             }
+        }
+
+        /// <summary>True if the collider is against the body of the magnet.</summary>
+        private bool Touches(Collider other, Vector3 center)
+        {
+            if (body == null || !body.enabled || body.isTrigger) return false;
+            Vector3 onOther = ClosestOn(other, center);
+            Vector3 onSelf = ClosestOn(body, onOther);
+            return (ClosestOn(other, onSelf) - onSelf).sqrMagnitude < ContactGap * ContactGap;
+        }
+
+        private static Vector3 ClosestOn(Collider collider, Vector3 point)
+        {
+            // ClosestPoint does not work on a concave mesh: its box is close enough.
+            bool concave = collider is MeshCollider mesh && !mesh.convex;
+            return concave ? collider.bounds.ClosestPoint(point) : collider.ClosestPoint(point);
         }
 
         /// <summary>Select the magnet in the Scene view to see how far it reaches (useful while tuning).</summary>

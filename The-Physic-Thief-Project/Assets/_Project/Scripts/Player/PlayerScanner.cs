@@ -43,7 +43,8 @@ namespace PhysicsThief.Player
         [Tooltip("Aiming at a surface at least this flat (0 = wall, 1 = perfect floor) launches the object horizontally instead of into the ground.")]
         [SerializeField, Range(0f, 1f)] private float floorNormalThreshold = 0.7f;
 
-        private readonly RaycastHit[] scanHits = new RaycastHit[16];
+        private readonly RaycastHit[] scanHits = new RaycastHit[32];
+        private readonly ScanShapes shapes = new ScanShapes();
         private PhysicalObject aimTarget;
 
         // The bird the scanner is holding on to (null if none).
@@ -133,7 +134,9 @@ namespace PhysicsThief.Player
         // ---------- scan / copy ----------
 
         /// <summary>
-        /// The nearest thing under the crosshair: its PhysicalObject, or null if there is none or a wall is in the way.
+        /// The thing under the crosshair: its PhysicalObject, or null if there is none or a wall is in the way.
+        /// A model that is really under the crosshair wins over the empty air of another object's collider (the rock seen
+        /// past a campfire). If no model is, the nearest collider counts, so small and thin things stay easy to aim at.
         /// Trigger colliders count, so liquids (water is a trigger so that things can pass through it) can be scanned,
         /// while zones and checkpoints, which have no PhysicalObject, never block the scan.
         /// </summary>
@@ -141,22 +144,41 @@ namespace PhysicsThief.Player
         {
             int count = Physics.RaycastNonAlloc(rayOrigin.position, rayOrigin.forward, scanHits, rayDistance, scanLayer, QueryTriggerInteraction.Collide);
 
-            PhysicalObject nearest = null;
-            float nearestDistance = float.MaxValue;
+            System.Array.Sort(scanHits, 0, count, ByDistance);
+
+            Ray ray = new Ray(rayOrigin.position, rayOrigin.forward);
+            PhysicalObject nearest = null;   // by collider alone
+            PhysicalObject seen = null;      // by the visible model
+            float seenDistance = float.MaxValue;
+            bool first = true;
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = scanHits[i];
-                if (hit.distance >= nearestDistance) continue;
+                if (hit.distance >= seenDistance) break;   // nothing further can be in front of what is already seen
 
                 PhysicalObject candidate = hit.collider.GetComponentInParent<PhysicalObject>();
                 if (hit.collider.isTrigger && candidate == null) continue;   // zones never block the scan
                 if (candidate != null && !candidate.IsScannable) candidate = null;   // e.g. a dead enemy: just a solid body
 
-                nearestDistance = hit.distance;
-                nearest = candidate;   // null means a solid surface without a PhysicalObject: it blocks the scan
+                if (first) nearest = candidate;
+                first = false;
+                if (candidate == null) break;   // a solid surface without a PhysicalObject blocks the scan
+
+                ScanShapes.Result shape = shapes.Raycast(candidate, ray, rayDistance, out float distance);
+                if (shape == ScanShapes.Result.Unknown) distance = hit.distance;
+                if (shape != ScanShapes.Result.Miss && distance < seenDistance)
+                {
+                    seen = candidate;
+                    seenDistance = distance;
+                }
             }
-            return nearest;
+            return seen != null ? seen : nearest;
         }
+
+        private static readonly System.Collections.Generic.IComparer<RaycastHit> ByDistance =
+            System.Collections.Generic.Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance));
+
+        private void OnDestroy() => shapes.Dispose();
 
         // ---------- holding on to moving targets ----------
 

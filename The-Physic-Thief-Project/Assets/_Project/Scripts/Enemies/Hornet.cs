@@ -28,7 +28,20 @@ namespace PhysicsThief.Enemies
                 enabled = false;
             }
             if(rb != null)rb.useGravity = false;
-           flightBaseY = transform.position.y;
+            SetFlightHeight();
+            bobPhase = Random.Range(0f, Mathf.PI*2f);
+        }
+
+        public override void Relocate(Vector3 position)
+        {
+            base.Relocate(position);
+            if (hornetData != null) SetFlightHeight();
+        }
+
+        /// <summary>The hornet hovers at the data's height above the ground it is over now.</summary>
+        private void SetFlightHeight()
+        {
+            flightBaseY = transform.position.y;
             if (TryFindGround(out RaycastHit hit))
             {
                 flightBaseY = hit.point.y + hornetData.HoverHeight;
@@ -37,7 +50,6 @@ namespace PhysicsThief.Enemies
             {
                 Debug.LogWarning("[Hornet] No ground found below: check the ground layer and the Ground Mask.", this);
             }
-            bobPhase = Random.Range(0f, Mathf.PI*2f);
         }
 
         // The nearest surface below the hornet that is not the hornet itself (its own collider may be on a ground layer).
