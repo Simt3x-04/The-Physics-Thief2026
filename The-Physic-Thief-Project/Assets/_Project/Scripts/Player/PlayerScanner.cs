@@ -34,6 +34,9 @@ namespace PhysicsThief.Player
         public PhysicalObject CurrentTarget { get; private set; }
         public bool IsAiming => aimTarget != null;
 
+        /// <summary>The object waiting for a Velocity paste while the left click is held (null otherwise).</summary>
+        public PhysicalObject AimTarget => aimTarget;
+
         /// <summary>Scanned object (null when right click is released or nothing is aimed at).</summary>
         public event Action<PhysicalObject> OnTargetChanged;
 
@@ -46,6 +49,9 @@ namespace PhysicsThief.Player
         /// <summary>The selected slots were really pasted onto an object (drives the hand animation).</summary>
         public event Action OnPropertyPasted;
 
+        /// <summary>Same moment as OnPropertyPasted, with the object that received the paste (drives the blue outline).</summary>
+        public event Action<PhysicalObject> OnPastedOnto;
+
         /// <summary>While aiming a velocity: object position and the point it will be launched towards.</summary>
         public event Action<Vector3, Vector3> OnAimUpdated;
         public event Action OnAimEnded;
@@ -55,6 +61,8 @@ namespace PhysicsThief.Player
             if (rayOrigin == null) rayOrigin = transform;
             // The input handler can sit on this object or on any parent (e.g. the Player root).
             if (input == null) input = GetComponentInParent<PlayerInputHandler>();
+            // Green outline while copying, blue outline when pasting.
+            if (GetComponent<CopyPasteOutline>() == null) gameObject.AddComponent<CopyPasteOutline>();
         }
 
         private void OnEnable()
@@ -184,6 +192,7 @@ namespace PhysicsThief.Player
                 target.ApplyProperty(property.type, property.value, inventory.Model.PropertyDuration, launchDirection);
             }
             OnPropertyPasted?.Invoke();
+            OnPastedOnto?.Invoke(target);
             return true;
         }
 
