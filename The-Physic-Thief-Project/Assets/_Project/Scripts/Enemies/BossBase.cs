@@ -5,6 +5,16 @@ namespace PhysicsThief.Enemies{
         [Header("Boss")]
         [SerializeField] protected bool alwaysFaceTarget = true;
 
+        protected override void Awake(){
+            base.Awake();
+            // The boss turns only through FaceTarget: physics (bumps, its own projectiles) must not make it spin,
+            // otherwise with almost no angular damping it keeps spinning, above all once it stops chasing the player.
+            if(rb != null){
+                rb.freezeRotation = true;
+                rb.angularVelocity = Vector3.zero;
+            }
+        }
+
         protected override void Start(){
             base.Start();
             LockOnTarget();

@@ -50,7 +50,11 @@ namespace PhysicsThief.Level
         private void Start()
         {
             subscribedTo = GameManager.Instance;
-            if (subscribedTo != null) subscribedTo.OnRetryRequested += HandleRetry;
+            if (subscribedTo != null)
+            {
+                subscribedTo.OnRetryRequested += HandleRetry;
+                subscribedTo.StartRunTimer();   // the run starts with the level, and ends when the boss is killed
+            }
             if (steps.Length > 0) Schedule(StartCurrentStep(firstWaveDelay));
         }
 
@@ -96,7 +100,12 @@ namespace PhysicsThief.Level
             Detach();
             CurrentStep++;
             if (!AllCleared) Schedule(StartCurrentStep(pauseBetweenWaves));
-            else if (endGameAfterLastWave) Schedule(EndGame());
+            else
+            {
+                // Last step = the boss is dead: stop the clock now, not after the ending delay
+                if (GameManager.Instance != null) GameManager.Instance.StopRunTimer();
+                if (endGameAfterLastWave) Schedule(EndGame());
+            }
         }
 
         private IEnumerator EndGame()

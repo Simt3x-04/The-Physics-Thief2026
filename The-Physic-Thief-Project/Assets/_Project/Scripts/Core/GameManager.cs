@@ -24,6 +24,39 @@ namespace PhysicsThief.Core
         public int CurrentLevel => currentLevel;
         public GameState State => gameState;
 
+        // ── Run timer ────────────────────────────────────────────────────────
+        // Counts only while the state is Playing: pause, death screen and loading do not count.
+        private bool runTimerRunning;
+
+        /// <summary>Seconds of play from the start of the level to the boss kill (or up to now, while running).</summary>
+        public float RunTime { get; private set; }
+        public bool IsRunTimerRunning => runTimerRunning;
+
+        /// <summary>Starts the run timer from zero (called when the level starts).</summary>
+        public void StartRunTimer()
+        {
+            RunTime = 0f;
+            runTimerRunning = true;
+        }
+
+        /// <summary>Stops the run timer (called when the boss is killed): RunTime keeps the final time.</summary>
+        public void StopRunTimer()
+        {
+            runTimerRunning = false;
+        }
+
+        /// <summary>Formats seconds as hh:mm:ss (e.g. 00:04:07).</summary>
+        public static string FormatTime(float seconds)
+        {
+            int total = Mathf.FloorToInt(Mathf.Max(0f, seconds));
+            return $"{total / 3600:00}:{total / 60 % 60:00}:{total % 60:00}";
+        }
+
+        private void Update()
+        {
+            if (runTimerRunning && gameState == GameState.Playing) RunTime += Time.deltaTime;
+        }
+
         /// <summary>Triggered on every state change: HUDs, screens, and audio register here.</summary>
         public event Action<GameState> OnGameStateChanged;
 
