@@ -40,7 +40,18 @@ namespace PhysicsThief.Enemies
         /// <summary>Removes the armor, flying it toward pullTarget (e.g. the player's hands).</summary>
         public void RemoveArmor(Transform pullTarget)
         {
-            if (!HasArmor || IsPulling || armoredModel == null || armorlessModel == null) return;
+            if (!HasArmor || IsPulling) return;
+            if (armoredModel == null || armorlessModel == null)
+            {
+                Debug.LogWarning($"[ScarabeoArmorSwap] {name}: armored or armorless model not assigned", this);
+                return;
+            }
+            if (!isActiveAndEnabled)
+            {
+                SetArmored(false);   // no coroutine possible: swap at once
+                onArmorLost?.Invoke();
+                return;
+            }
             StartCoroutine(PullArmor(pullTarget));
         }
 
