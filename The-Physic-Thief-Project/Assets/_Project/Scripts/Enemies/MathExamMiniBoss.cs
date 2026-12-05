@@ -4,7 +4,7 @@ using System;
 
 namespace PhysicsThief.Enemies
 {
-    /// <summary>Boss that throws the grades '4' and '3'. Projectiles reflected with enough speed / elasticity damage it.</summary>
+    /// <summary>Boss that throws the grades '5' (phase one) and '4' (phase two). Projectiles reflected with enough speed / elasticity damage it.</summary>
     public class MathExamMiniBoss : BossBase
     {
         [SerializeField] private Transform firePoint;
@@ -18,7 +18,7 @@ namespace PhysicsThief.Enemies
         private readonly List<Vector3> volleyDirections = new List<Vector3>(); 
 
         public bool IsPhaseTwo => isPhaseTwo;
-        public int CurrentGrade => isPhaseTwo ? 3:4;
+        public int CurrentGrade => isPhaseTwo ? 4 : 5;
         public float SpeedMult => isPhaseTwo ? examData.PhaseTwoSpeedMult : 1f;
 
         public event System.Action<int> PhaseChanged;
