@@ -4,6 +4,7 @@ using UnityEngine.UI;
 using TMPro;
 using PhysicsThief.Level;
 using PhysicsThief.Enemies;
+using PhysicsThief.Core;
 
 namespace PhysicsThief.UI
 {
@@ -28,8 +29,10 @@ namespace PhysicsThief.UI
         [SerializeField] private Color lastEnemiesColor = new Color(0.98f, 0.8f, 0.2f, 1f);
         [SerializeField] private int lastEnemiesThreshold = 2;
         [SerializeField] private Color clearedColor = new Color(0.30f, 0.85f, 0.40f, 1f);
-        [Tooltip("Distance from the top of the screen, in reference pixels (1920x1080).")]
-        [SerializeField] private float topMargin = 40f;
+        [Tooltip("Gap between the counter and the top of the inventory (briefcase) bar, in reference pixels (1920x1080).")]
+        [SerializeField] private float gapAboveInventory = 45f;
+        [Tooltip("Distance from the bottom of the screen when no inventory bar is found.")]
+        [SerializeField] private float fallbackBottomMargin = 190f;
 
         [Header("Wave cleared")]
         [SerializeField] private string clearedText = "Wave cleared!";
@@ -40,6 +43,9 @@ namespace PhysicsThief.UI
         [SerializeField] private Color bossColor = new Color(0.95f, 0.25f, 0.25f, 1f);
 
         private TextMeshProUGUI label;
+        private RectTransform labelRect;
+        private BriefcaseSlotView[] inventorySlots;
+        private readonly Vector3[] corners = new Vector3[4];
         private CanvasGroup group;
         private Coroutine clearedRoutine;
         private int shownLeft = -1;
@@ -104,6 +110,18 @@ namespace PhysicsThief.UI
 
         private void Update()
         {
+            // Ending screen: time is frozen, so "Wave cleared!" would never go away on its own
+            if (GameManager.Instance != null && GameManager.Instance.State == GameState.Ending)
+            {
+                if (group.alpha > 0f)
+                {
+                    if (clearedRoutine != null) StopCoroutine(clearedRoutine);
+                    clearedRoutine = null;
+                    Hide();
+                }
+                return;
+            }
+
             if (spawner == null || !spawner.IsRunning)
             {
                 spawner = null;
@@ -166,6 +184,40 @@ namespace PhysicsThief.UI
             clearedRoutine = null;
         }
 
+        private void LateUpdate()
+        {
+            if (group.alpha > 0f) PlaceAboveInventory();
+        }
+
+        /// <summary>
+        /// Keeps the counter just above the briefcase slots, wherever the HUD puts them
+        /// (the top of the screen is taken by the player's health bar).
+        /// </summary>
+        private void PlaceAboveInventory()
+        {
+            if (inventorySlots == null || inventorySlots.Length == 0)
+                inventorySlots = FindObjectsByType<BriefcaseSlotView>(FindObjectsSortMode.None);
+
+            float top = float.MinValue;
+            foreach (BriefcaseSlotView slot in inventorySlots)
+            {
+                if (slot == null || !slot.isActiveAndEnabled) continue;
+                Canvas slotCanvas = slot.GetComponentInParent<Canvas>();
+                if (slotCanvas == null) continue;
+                Camera cam = slotCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : slotCanvas.worldCamera;
+                // Children too: the slot number / lock label can stick out above the slot's own rect
+                foreach (RectTransform r in slot.GetComponentsInChildren<RectTransform>())
+                {
+                    r.GetWorldCorners(corners);
+                    top = Mathf.Max(top, RectTransformUtility.WorldToScreenPoint(cam, corners[1]).y);   // top-left corner
+                }
+            }
+
+            float scale = label.canvas.scaleFactor > 0f ? label.canvas.scaleFactor : 1f;
+            float y = top > float.MinValue ? top / scale + gapAboveInventory : fallbackBottomMargin;
+            if (!Mathf.Approximately(labelRect.anchoredPosition.y, y)) labelRect.anchoredPosition = new Vector2(0f, y);
+        }
+
         private void Hide()
         {
             group.alpha = 0f;
@@ -192,9 +244,10 @@ namespace PhysicsThief.UI
             var labelGo = new GameObject("WaveCounter", typeof(RectTransform));
             labelGo.transform.SetParent(canvasGo.transform, false);
             var rect = (RectTransform)labelGo.transform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);   // top center
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -topMargin);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);   // bottom center, moved above the inventory bar
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, fallbackBottomMargin);
+            labelRect = rect;
             rect.sizeDelta = new Vector2(800f, 60f);
 
             label = labelGo.AddComponent<TextMeshProUGUI>();
