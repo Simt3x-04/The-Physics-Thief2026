@@ -172,6 +172,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4115936453199167535}
+    - targetCorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3844291767146153094}
+    - targetCorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5779025767448898259}
   m_SourcePrefab: {fileID: 100100000, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
 --- !u!4 &2796285591031580532 stripped
 Transform:
@@ -198,3 +204,49 @@ MonoBehaviour:
   damageFactor: 0.65
   reach: 0.25
   interval: 0.5
+--- !u!54 &3844291767146153094
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3503937593790192323}
+  serializedVersion: 5
+  m_Mass: 40
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &5779025767448898259
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3503937593790192323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 046519d6f7c3adb4c86afdb93699721b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PhysicsThief.Properties.Reactors.RigidbodyReactor
+  physObj: {fileID: 0}
+  rb: {fileID: 0}
+  maxVelocity: 50
+  isLightFlyer: 0
+  groundedMass: 200
+  hoverReturnSpeed: 2
+  hoverMaxSpeed: 3
