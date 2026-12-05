@@ -236,7 +236,8 @@ namespace PhysicsThief.Player
                 float moveX = Input.GetAxis("Horizontal");
                 float moveZ = Input.GetAxis("Vertical");
 
-                move = transform.right * moveX + transform.forward * moveZ;
+                // Clamped: walking diagonally must not be faster than walking straight (it also stretched the jumps).
+                move = Vector3.ClampMagnitude(transform.right * moveX + transform.forward * moveZ, 1f);
             }
 
             if (Input.GetButtonDown("Jump")
@@ -376,6 +377,17 @@ namespace PhysicsThief.Player
             playerVelocity = Vector3.zero;
             if (isSliding || isCrouching) EndSlide();
             if (healthComp != null) healthComp.ResetHealth();
+        }
+
+        /// <summary>
+        /// Turns the view a little on top of the mouse (the scanner following a bird). Degrees; positive pitch looks down.
+        /// </summary>
+        public void NudgeView(float yawDegrees, float pitchDegrees)
+        {
+            if (!inputEnabled || lookLocked) return;
+
+            transform.Rotate(Vector3.up * yawDegrees);
+            verticalRotation = Mathf.Clamp(verticalRotation + pitchDegrees, -maxLookUp, maxLookDown);
         }
 
         /// <summary>

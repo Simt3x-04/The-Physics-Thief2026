@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using PhysicsThief.Core;
 using PhysicsThief.Properties;
 
 namespace PhysicsThief.Player
@@ -21,6 +22,20 @@ namespace PhysicsThief.Player
         [SerializeField] private float rayDistance = 15f;
         [SerializeField] private LayerMask scanLayer = ~0;
 
+        [Header("Moving targets (birds)")]
+        [Tooltip("Seconds the scanner keeps a bird after the crosshair has slipped off it.")]
+        [SerializeField, Min(0f)] private float lockGraceTime = 1f;
+        [Tooltip("While the crosshair stays this close (degrees), the lock ignores whatever is behind the bird.")]
+        [SerializeField, Range(0f, 45f)] private float lockKeepAngle = 8f;
+        [Tooltip("Looking further away than this (degrees) lets go of the bird at once.")]
+        [SerializeField, Range(0f, 60f)] private float lockBreakAngle = 20f;
+        [Tooltip("How much of the bird's own motion drags the view along (0 = none, 1 = glued).")]
+        [SerializeField, Range(0f, 1f)] private float followStrength = 0.6f;
+        [Tooltip("How quickly the view is pulled toward the bird (higher = stronger).")]
+        [SerializeField, Min(0f)] private float pullRate = 3f;
+        [Tooltip("Fastest the view can be dragged (degrees per second): the mouse always wins.")]
+        [SerializeField, Min(0f)] private float maxPullSpeed = 60f;
+
         [Header("Velocity aiming")]
         [Tooltip("How far the aim ray looks for a target. If nothing is hit, the object is launched along the view direction.")]
         [SerializeField] private float aimMaxDistance = 100f;
@@ -28,8 +43,16 @@ namespace PhysicsThief.Player
         [Tooltip("Aiming at a surface at least this flat (0 = wall, 1 = perfect floor) launches the object horizontally instead of into the ground.")]
         [SerializeField, Range(0f, 1f)] private float floorNormalThreshold = 0.7f;
 
-        private readonly RaycastHit[] scanHits = new RaycastHit[16];
+        private readonly RaycastHit[] scanHits = new RaycastHit[32];
+        private readonly ScanShapes shapes = new ScanShapes();
         private PhysicalObject aimTarget;
+
+        // The bird the scanner is holding on to (null if none).
+        private PhysicalObject lockedTarget;
+        private Collider lockedCollider;
+        private float lockTimeLeft;
+        private Vector2 lastBearing;   // yaw and pitch of the bird last frame
+        private PlayerController controller;
 
         public PhysicalObject CurrentTarget { get; private set; }
         public bool IsAiming => aimTarget != null;
@@ -80,13 +103,23 @@ namespace PhysicsThief.Player
             input.TrashPressed -= HandleTrash;
             input.ScrollStepped -= HandleScroll;
             if (IsAiming) EndAim();
+            ReleaseLock();
         }
 
         private void Update()
         {
             if (IsGameFrozen) return;   // no scanning and no aim release while a menu is up
 
-            PhysicalObject found = input.ScanHeld ? ScanTarget() : null;
+            PhysicalObject found = null;
+            if (input.ScanHeld && !IsAiming)
+            {
+                found = HoldLock(ScanTarget());
+            }
+            else
+            {
+                ReleaseLock();
+                if (input.ScanHeld) found = ScanTarget();   // aiming a velocity: the view must stay free
+            }
             // ReferenceEquals, not !=: Unity says a destroyed object equals null, so with != the HUD would never hear
             // that the scanned object is gone (a dead enemy, a burned barrel) and its panel would stay on screen.
             if (!ReferenceEquals(found, CurrentTarget))
@@ -101,7 +134,9 @@ namespace PhysicsThief.Player
         // ---------- scan / copy ----------
 
         /// <summary>
-        /// The nearest thing under the crosshair: its PhysicalObject, or null if there is none or a wall is in the way.
+        /// The thing under the crosshair: its PhysicalObject, or null if there is none or a wall is in the way.
+        /// A model that is really under the crosshair wins over the empty air of another object's collider (the rock seen
+        /// past a campfire). If no model is, the nearest collider counts, so small and thin things stay easy to aim at.
         /// Trigger colliders count, so liquids (water is a trigger so that things can pass through it) can be scanned,
         /// while zones and checkpoints, which have no PhysicalObject, never block the scan.
         /// </summary>
@@ -109,21 +144,129 @@ namespace PhysicsThief.Player
         {
             int count = Physics.RaycastNonAlloc(rayOrigin.position, rayOrigin.forward, scanHits, rayDistance, scanLayer, QueryTriggerInteraction.Collide);
 
-            PhysicalObject nearest = null;
-            float nearestDistance = float.MaxValue;
+            System.Array.Sort(scanHits, 0, count, ByDistance);
+
+            Ray ray = new Ray(rayOrigin.position, rayOrigin.forward);
+            PhysicalObject nearest = null;   // by collider alone
+            PhysicalObject seen = null;      // by the visible model
+            float seenDistance = float.MaxValue;
+            bool first = true;
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = scanHits[i];
-                if (hit.distance >= nearestDistance) continue;
+                if (hit.distance >= seenDistance) break;   // nothing further can be in front of what is already seen
 
                 PhysicalObject candidate = hit.collider.GetComponentInParent<PhysicalObject>();
                 if (hit.collider.isTrigger && candidate == null) continue;   // zones never block the scan
                 if (candidate != null && !candidate.IsScannable) candidate = null;   // e.g. a dead enemy: just a solid body
 
-                nearestDistance = hit.distance;
-                nearest = candidate;   // null means a solid surface without a PhysicalObject: it blocks the scan
+                if (first) nearest = candidate;
+                first = false;
+                if (candidate == null) break;   // a solid surface without a PhysicalObject blocks the scan
+
+                ScanShapes.Result shape = shapes.Raycast(candidate, ray, rayDistance, out float distance);
+                if (shape == ScanShapes.Result.Unknown) distance = hit.distance;
+                if (shape != ScanShapes.Result.Miss && distance < seenDistance)
+                {
+                    seen = candidate;
+                    seenDistance = distance;
+                }
             }
-            return nearest;
+            return seen != null ? seen : nearest;
+        }
+
+        private static readonly System.Collections.Generic.IComparer<RaycastHit> ByDistance =
+            System.Collections.Generic.Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance));
+
+        private void OnDestroy() => shapes.Dispose();
+
+        // ---------- holding on to moving targets ----------
+
+        /// <summary>
+        /// Given what is under the crosshair right now, returns what the scanner shows: a bird that was hit stays
+        /// scanned for a moment after it slips away, and the view is dragged after it.
+        /// </summary>
+        private PhysicalObject HoldLock(PhysicalObject direct)
+        {
+            if (direct != null && direct == lockedTarget && IsSlippery(direct))
+            {
+                lockTimeLeft = lockGraceTime;
+            }
+            else if (lockedTarget != null)
+            {
+                lockTimeLeft -= Time.deltaTime;
+                Vector3 toBird = lockedCollider.bounds.center - rayOrigin.position;
+                float angle = Vector3.Angle(rayOrigin.forward, toBird);
+                bool lost = lockTimeLeft <= 0f || angle > lockBreakAngle || !IsSlippery(lockedTarget)
+                            || !lockedTarget.IsScannable || IsHidden(lockedTarget, toBird)
+                            || (direct != null && angle > lockKeepAngle);   // the player moved on to something else
+                if (lost) ReleaseLock();
+            }
+            else
+            {
+                ReleaseLock();   // also forgets a destroyed bird
+            }
+
+            if (lockedTarget == null)
+            {
+                if (direct == null || !IsSlippery(direct)) return direct;
+                lockedTarget = direct;
+                lockedCollider = direct.GetComponentInChildren<Collider>();
+                if (lockedCollider == null) { ReleaseLock(); return direct; }
+                lockTimeLeft = lockGraceTime;
+                lastBearing = Bearing(lockedCollider.bounds.center - rayOrigin.position);
+            }
+
+            DragView();
+            return lockedTarget;
+        }
+
+        private void ReleaseLock()
+        {
+            lockedTarget = null;
+            lockedCollider = null;
+            lockTimeLeft = 0f;
+        }
+
+        /// <summary>Turns the view after the locked bird: part of its own motion, plus a soft pull toward it.</summary>
+        private void DragView()
+        {
+            Vector2 bearing = Bearing(lockedCollider.bounds.center - rayOrigin.position);
+            Vector2 motion = new Vector2(Mathf.DeltaAngle(lastBearing.x, bearing.x), bearing.y - lastBearing.y) * followStrength;
+            lastBearing = bearing;
+
+            if (controller == null) controller = GetComponentInParent<PlayerController>();
+            if (controller == null || Time.deltaTime <= 0f) return;
+
+            Vector2 view = Bearing(rayOrigin.forward) + motion;
+            Vector2 error = new Vector2(Mathf.DeltaAngle(view.x, bearing.x), bearing.y - view.y);
+            Vector2 turn = motion + error * (1f - Mathf.Exp(-pullRate * Time.deltaTime));
+            turn = Vector2.ClampMagnitude(turn, maxPullSpeed * Time.deltaTime);
+            controller.NudgeView(turn.x, turn.y);
+        }
+
+        /// <summary>Yaw and pitch (degrees, positive looks down) of a direction.</summary>
+        private static Vector2 Bearing(Vector3 direction)
+        {
+            float flat = new Vector2(direction.x, direction.z).magnitude;
+            return new Vector2(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, -Mathf.Atan2(direction.y, flat) * Mathf.Rad2Deg);
+        }
+
+        private static bool IsSlippery(PhysicalObject target)
+        {
+            return target.TryGetComponent(out ISlipperyScanTarget slippery) && slippery.IsSlippery;
+        }
+
+        /// <summary>True if something solid stands between the scanner and the target.</summary>
+        private bool IsHidden(PhysicalObject target, Vector3 toTarget)
+        {
+            int count = Physics.RaycastNonAlloc(rayOrigin.position, toTarget.normalized, scanHits, toTarget.magnitude, scanLayer, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Transform hit = scanHits[i].collider.transform;
+                if (!hit.IsChildOf(target.transform) && hit.root != transform.root) return true;
+            }
+            return false;
         }
 
         /// <summary>Copies the attribute of the scanned object into the first free slot. True if it worked.</summary>
@@ -150,7 +293,8 @@ namespace PhysicsThief.Player
         /// </summary>
         public bool PasteProperty()
         {
-            PhysicalObject target = ScanTarget();
+            // The paste goes where the scanner label is: a held bird counts even if it has just slipped off the crosshair.
+            PhysicalObject target = lockedTarget != null ? lockedTarget : ScanTarget();
             if (target == null)
             {
                 OnMessage?.Invoke("Aim at an object to paste");

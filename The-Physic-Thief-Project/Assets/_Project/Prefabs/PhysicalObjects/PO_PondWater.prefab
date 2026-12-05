@@ -100,7 +100,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 126773059622058378, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       propertyPath: m_Size.x
-      value: 17.2
+      value: 23
       objectReference: {fileID: 0}
     - target: {fileID: 126773059622058378, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       propertyPath: m_Size.y
@@ -108,7 +108,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 126773059622058378, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       propertyPath: m_Size.z
-      value: 17.2
+      value: 23
       objectReference: {fileID: 0}
     - target: {fileID: 126773059622058378, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       propertyPath: m_Center.y

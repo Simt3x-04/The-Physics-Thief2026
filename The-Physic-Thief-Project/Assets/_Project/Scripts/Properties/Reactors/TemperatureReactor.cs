@@ -1,8 +1,6 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using PhysicsThief.Core;
 
 namespace PhysicsThief.Properties.Reactors
 {
@@ -22,6 +20,7 @@ namespace PhysicsThief.Properties.Reactors
     /// Water: &lt;= 0 freezes (becomes solid), &gt;= 100 evaporates.  Wood / Paper: &gt;= 100 ignites.
     /// Metal: &gt;= 70 superheats, &gt;= 500 melts.  Other materials do nothing visible.
     /// Reversible effects revert when the pasted value expires (GDD 3.8); burning and melting do not.
+    /// Whatever its material, an object heated by a paste to 100 C or more also burns whoever touches it.
     /// The object's own BASE temperature never triggers anything (boiling water stays water, a hot stove stays a stove).
     /// Freezing enemies is up to the enemy scripts (EnemyBase.OnPhysicsAltered), not to this reactor.
     /// </summary>
@@ -45,6 +44,12 @@ namespace PhysicsThief.Properties.Reactors
         [Tooltip("Meters around the metal where touching still counts.")]
         [SerializeField] private float contactSkin = 0.1f;
 
+        [Header("Touching a heated object (any material)")]
+        [Tooltip("Damage per second = DamageRules.HeatDamagePerPaste(pasted temperature) times this. At 500 C: about 11 per second.")]
+        [SerializeField, Min(0f)] private float heatDamageFactor = 0.65f;
+        [Tooltip("Seconds between two burns.")]
+        [SerializeField, Min(0.05f)] private float heatInterval = 0.5f;
+
         [Header("Tints (placeholder visuals until real effects exist)")]
         [SerializeField] private Color frozenTint = new Color(0.65f, 0.88f, 1f, 1f);
         [SerializeField] private Color hotTint = new Color(1f, 0.35f, 0.15f, 1f);
@@ -56,7 +61,9 @@ namespace PhysicsThief.Properties.Reactors
         private bool[] originalIsTrigger;
         private ObjectTint tint;
         private Rigidbody heldBody;
-        private readonly HashSet<Component> victims = new HashSet<Component>();
+        private readonly HeatContact contact = new HeatContact();
+        private bool burnsOnItsOwn;   // a ContactBurn already hurts according to the current temperature
+        private float heatTimer;
         private bool consumed;   // burning / melting cannot be undone
 
         public ThermalState State { get; private set; }
@@ -70,6 +77,7 @@ namespace PhysicsThief.Properties.Reactors
             renderers = GetComponentsInChildren<Renderer>();
             colliders = GetComponentsInChildren<Collider>();
             tint = ObjectTint.For(gameObject);
+            burnsOnItsOwn = GetComponent<ContactBurn>() != null;
 
             originalIsTrigger = new bool[colliders.Length];
             for (int i = 0; i < colliders.Length; i++) originalIsTrigger[i] = colliders[i].isTrigger;
@@ -178,41 +186,33 @@ namespace PhysicsThief.Properties.Reactors
         }
 
         /// <summary>
-        /// Superheated metal hurts whatever touches it. It uses an overlap check instead of collision callbacks,
-        /// so it also works for static metal and for kinematic characters (the KCC player).
+        /// Hurts whatever touches a heated object. It uses overlap checks instead of collision callbacks,
+        /// so it also works for static objects and for kinematic characters (the player).
         /// </summary>
         private void FixedUpdate()
         {
-            if (State != ThermalState.Hot || colliders.Length == 0) return;
+            if (burnsOnItsOwn) return;
 
-            Bounds bounds = colliders[0].bounds;
-            for (int i = 1; i < colliders.Length; i++) bounds.Encapsulate(colliders[i].bounds);
-
-            Collider[] touching = Physics.OverlapBox(bounds.center, bounds.extents + Vector3.one * contactSkin,
-                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
-
-            victims.Clear();
-            foreach (Collider other in touching)
+            if (State == ThermalState.Hot)   // superheated metal: steady damage from 70 C up
             {
-                if (other.transform.IsChildOf(transform)) continue;   // our own colliders
-
-                Component victim = FindVictim(other);
-                if (victim != null && victims.Add(victim)) DealDamage(victim, contactDamagePerSecond * Time.fixedDeltaTime);
+                contact.Burn(transform, colliders, contactSkin, contactDamagePerSecond * Time.fixedDeltaTime);
+                return;
             }
-        }
 
-        /// <summary>Prefers the real damage rules (player controller, enemies); falls back to a bare HealthComponent.</summary>
-        private static Component FindVictim(Collider other)
-        {
-            IDamageable damageable = other.GetComponentInParent<IDamageable>();
-            if (damageable is Component component) return component;
-            return other.GetComponentInParent<HealthComponent>();
-        }
+            // Only a pasted heat: hot rocks, burning wood and so on.
+            float damage = physObj.HasOverride(AttributeType.Temperature)
+                ? DamageRules.HeatDamagePerPaste(physObj.GetValue(AttributeType.Temperature)) * heatDamageFactor * heatInterval
+                : 0f;
+            if (damage <= 0f)
+            {
+                heatTimer = heatInterval;   // the next heat burns at the first touch
+                return;
+            }
 
-        private static void DealDamage(Component victim, float amount)
-        {
-            if (victim is IDamageable damageable) damageable.TakeDamage(amount);
-            else if (victim is HealthComponent health) health.TakeDamage(amount);
+            heatTimer += Time.fixedDeltaTime;
+            if (heatTimer < heatInterval) return;
+            heatTimer = 0f;
+            contact.Burn(transform, colliders, contactSkin, damage);
         }
 
         // Freezes the Rigidbody (if any) while the object is gone, then gives it back as it was.

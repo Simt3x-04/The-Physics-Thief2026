@@ -46,7 +46,7 @@ namespace PhysicsThief.EditorTools
         private static readonly Prop LavaBucket = new Prop
         {
             folder = "Assets/_Project/Art/Items/secchio lava", prefab = "PO_LavaBucket", displayName = "Lava bucket",
-            dynamic = false,       // stays where it is, like the campfire
+            dynamic = true,        // can be moved around, like the barrels
             tag = MaterialTag.Metal,
             mass = 40f,            // iron bucket full of lava
             temperature = 500f,    // the hottest value the game allows: copy it to set things on fire / melt metal
@@ -58,7 +58,7 @@ namespace PhysicsThief.EditorTools
         private static readonly Prop Anvil = new Prop
         {
             folder = "Assets/_Project/Art/Items/Incudine", prefab = "PO_Anvil", displayName = "Anvil",
-            dynamic = false,       // too heavy to move
+            dynamic = true,        // movable: its mass is what makes it hard to throw
             tag = MaterialTag.Metal,
             mass = 300f,           // iron block: copy it to make something very heavy
             temperature = 20f,

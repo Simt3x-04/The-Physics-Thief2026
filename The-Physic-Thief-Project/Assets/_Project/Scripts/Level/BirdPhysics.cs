@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Core;
 using PhysicsThief.Properties;
 
 namespace PhysicsThief.Level
@@ -10,7 +11,7 @@ namespace PhysicsThief.Level
     /// </summary>
     [RequireComponent(typeof(BirdFlight), typeof(PhysicalObject), typeof(Rigidbody))]
     [DefaultExecutionOrder(-50)]   // it must hear of a paste before the RigidbodyReactor, which needs a free body
-    public class BirdPhysics : MonoBehaviour
+    public class BirdPhysics : MonoBehaviour, ISlipperyScanTarget
     {
         [Tooltip("A pasted mass of at least this much (kg) is too heavy for its wings.")]
         [SerializeField, Min(0f)] private float groundedMass = 50f;
@@ -29,6 +30,9 @@ namespace PhysicsThief.Level
         private Quaternion leftRotation;
 
         public bool IsFlying => mode == Mode.Flying;
+
+        /// <summary>In the air it is hard to keep under the crosshair; once dropped it is an ordinary object.</summary>
+        public bool IsSlippery => mode != Mode.Dropped;
 
         private void Awake()
         {
