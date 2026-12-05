@@ -22,7 +22,7 @@ using Object = UnityEngine.Object;
 namespace PhysicsThief.Tests
 {
     /// <summary>
-    /// Play Mode integration test of the apple feature on the REAL game: MainMenu -> Start -> VillageScene, the placed
+    /// Play Mode integration test of the apple feature on the REAL game: MainMenu -> Start -> GameScene, the placed
     /// AppleTree_Start, the real player, HUD and GameManager, and E / Esc / mouse sent through the Input System
     /// (the same path PlayerInputHandler and the pause menu read). It runs from the EditMode list because the game code
     /// has no assembly definition (test code must stay out of player builds); it enters Play Mode itself.
@@ -34,6 +34,7 @@ namespace PhysicsThief.Tests
     public class AppleIntegrationTests
     {
         private const string MainMenuPath = "Assets/_Project/Scenes/MainMenu.unity";
+        private const string LevelScene = "GameScene";   // what the Start button loads
         private const float LoadTimeout = 120f;
 
         private Keyboard keyboard;
@@ -102,19 +103,19 @@ namespace PhysicsThief.Tests
 
         private IEnumerator RunFlow()
         {
-            // ---- MainMenu -> Start -> VillageScene ----
+            // ---- MainMenu -> Start -> GameScene ----
             yield return WaitUntil(() => Object.FindFirstObjectByType<MainMenuController>() != null, "MainMenu loaded");
             Button start = GetField<Button>(Object.FindFirstObjectByType<MainMenuController>(), "startButton");
             Assert.IsNotNull(start, "MainMenu has a Start button");
             start.onClick.Invoke();
 
-            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "VillageScene"
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == LevelScene
                                          && GameManager.Instance != null && GameManager.Instance.State == GameState.Playing,
-                "MainMenu Start loads VillageScene in the Playing state");
+                "MainMenu Start loads " + LevelScene + " in the Playing state");
             for (int i = 0; i < 10; i++) yield return null;
 
             player = Object.FindFirstObjectByType<PlayerController>();
-            Assert.IsNotNull(player, "player in VillageScene");
+            Assert.IsNotNull(player, "player in " + LevelScene);
             health = player.GetComponent<HealthComponent>();
             interactor = player.GetComponentInChildren<PlayerInteractor>();
             scanner = player.GetComponentInChildren<PlayerScanner>();
@@ -122,10 +123,10 @@ namespace PhysicsThief.Tests
             hud = Object.FindFirstObjectByType<HUDManager>();
             cam = Camera.main;
             Assert.IsNotNull(interactor, "PlayerInteractor on the player camera");
-            Assert.IsNotNull(hud, "HUD in VillageScene");
+            Assert.IsNotNull(hud, "HUD in " + LevelScene);
 
             GameObject placed = GameObject.Find("AppleTree_Start");
-            Assert.IsNotNull(placed, "AppleTree_Start placed in VillageScene (run the Apple Trees setup first)");
+            Assert.IsNotNull(placed, "AppleTree_Start placed in " + LevelScene + " (run the Apple Trees setup first)");
             tree = placed.GetComponent<AppleTree>();
             spawnPosition = player.transform.position;
             Assert.AreEqual(3, tree.AvailableCount, "the tree starts with 3 apples");

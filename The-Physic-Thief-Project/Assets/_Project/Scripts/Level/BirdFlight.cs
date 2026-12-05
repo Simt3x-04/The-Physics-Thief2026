@@ -51,6 +51,9 @@ namespace PhysicsThief.Level
         [Tooltip("Turns the model if it does not face the flying direction (try 90, -90 or 180).")]
         [SerializeField] private float modelYawOffset = 0f;
 
+        /// <summary>Flying speed along the circle, in m/s.</summary>
+        public float Speed => speed;
+
         private Vector3 center;
         private float angle;
         private float bobTime;

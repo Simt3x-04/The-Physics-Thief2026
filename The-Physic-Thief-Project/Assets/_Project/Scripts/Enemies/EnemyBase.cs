@@ -33,8 +33,31 @@ namespace PhysicsThief.Enemies
         [SerializeField] private Color frozenTint = new Color(0.65f, 0.88f, 1f, 1f);
         [SerializeField] private Color burningTint = new Color(1f, 0.55f, 0.1f, 1f);
 
+        [Header("Stuck recovery")]
+        [Tooltip("Seconds of walking with almost no progress (against a wall, a fence...) before the enemy changes direction.")]
+        [SerializeField] protected float stuckTime = 1f;
+        [Tooltip("Below this fraction of the expected distance the enemy counts as stuck (0.25 = less than a quarter).")]
+        [Range(0f, 1f)] [SerializeField] protected float stuckProgressRatio = 0.25f;
+        [Tooltip("Seconds the enemy walks in the new direction before going back to its goal.")]
+        [SerializeField] protected float detourTime = 1.2f;
+        [Tooltip("How far ahead a new direction must be free of obstacles to be chosen.")]
+        [SerializeField] protected float detourProbeDistance = 2f;
+
         private readonly RaycastHit[] sightHits = new RaycastHit[16];
+        private readonly RaycastHit[] probeHits = new RaycastHit[8];
         private float nextAttackTime;
+
+        // Stuck detection: progress measured over windows of 'stuckTime' while MoveTowards is called every frame
+        private int lastMoveFrame = -10;
+        private float stuckWindowTimer;
+        private Vector3 stuckWindowStart;
+        private float detourUntil;
+        private Vector3 detourDirection;
+
+        /// <summary>True while the enemy is walking around an obstacle it got stuck on.</summary>
+        public bool IsDetouring => Time.time < detourUntil;
+        /// <summary>The direction of the current detour (flat, normalized). Only meaningful while IsDetouring.</summary>
+        public Vector3 DetourDirection => detourDirection;
 
         public bool IsFrozen { get; private set; }
         /// <summary>Too heavy to move, because of a pasted mass.</summary>
@@ -54,6 +77,9 @@ namespace PhysicsThief.Enemies
         public Vector3 HomePosition {get; private set;}
 
         public bool IsDead { get; protected set; }
+
+        /// <summary>Fired once when the enemy dies. Used by WaveSpawner to know when a wave is cleared.</summary>
+        public event System.Action<EnemyBase> Died;
 
         /// <summary>Fetches the missing references and sets up the health from the enemy data.</summary>
         protected virtual void Awake() { 
@@ -202,6 +228,8 @@ namespace PhysicsThief.Enemies
             }
             dir.Normalize();
 
+            dir = AvoidGettingStuck(dir, speed);
+
             if(rb != null){
                 Vector3 v = dir*speed;
                 v.y = rb.linearVelocity.y;
@@ -212,6 +240,66 @@ namespace PhysicsThief.Enemies
             }
 
             transform.rotation = Quaternion.LookRotation(dir);   
+        }
+
+        /// <summary>
+        /// Called every frame the enemy walks. If over 'stuckTime' it covered less than 'stuckProgressRatio' of the
+        /// distance it should have, something blocks it: it walks in a free side direction for 'detourTime', then goes
+        /// back to the direction it wanted. Returns the direction to actually walk in.
+        /// </summary>
+        private Vector3 AvoidGettingStuck(Vector3 wanted, float speed)
+        {
+            // A new walk (it was not walking last frame, e.g. after a pause or an attack): start measuring again
+            if (Time.frameCount != lastMoveFrame + 1) RestartStuckWindow();
+            lastMoveFrame = Time.frameCount;
+
+            if (IsDetouring) return detourDirection;
+
+            stuckWindowTimer += Time.deltaTime;
+            if (stuckWindowTimer < stuckTime || speed <= 0f) return wanted;
+
+            Vector3 moved = transform.position - stuckWindowStart;
+            moved.y = 0f;
+            bool stuck = moved.magnitude < speed * stuckWindowTimer * stuckProgressRatio;
+            RestartStuckWindow();
+            if (!stuck) return wanted;
+
+            detourDirection = PickDetourDirection(wanted);
+            detourUntil = Time.time + detourTime;
+            return detourDirection;
+        }
+
+        private void RestartStuckWindow()
+        {
+            stuckWindowTimer = 0f;
+            stuckWindowStart = transform.position;
+        }
+
+        /// <summary>A side direction (left or right, in random order, then backwards) with no obstacle right ahead.</summary>
+        private Vector3 PickDetourDirection(Vector3 wanted)
+        {
+            float side = Random.value < 0.5f ? 1f : -1f;
+            float[] angles = { 90f * side, -90f * side, 135f * side, -135f * side };
+            foreach (float angle in angles)
+            {
+                Vector3 candidate = Quaternion.Euler(0f, angle, 0f) * wanted;
+                if (IsDirectionFree(candidate)) return candidate;
+            }
+            return -wanted;   // boxed in: back off the way it came
+        }
+
+        private bool IsDirectionFree(Vector3 direction)
+        {
+            Vector3 from = transform.position + Vector3.up * (eyeHeight * 0.5f);
+            int count = Physics.RaycastNonAlloc(from, direction, probeHits, detourProbeDistance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Transform hit = probeHits[i].collider.transform;
+                if (hit.IsChildOf(transform)) continue;                       // its own body
+                if (target != null && hit.IsChildOf(target)) continue;        // the player is not an obstacle to avoid
+                return false;
+            }
+            return true;
         }
 
         public void Stop()
@@ -241,6 +329,7 @@ namespace PhysicsThief.Enemies
             }
             enabled = false;
             Destroy(gameObject, deathDelay);
+            Died?.Invoke(this);
             // TODO: death sound and effects (EnemyData.DeathSfx / DeathVfx).
         }
 
