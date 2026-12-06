@@ -1,7 +1,6 @@
 using PhysicsThief.Core;
 using PhysicsThief.Player;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -181,9 +180,6 @@ namespace PhysicsThief.UI
         {
             if (subscribedTo == null) TryBind();
 
-#if UNITY_EDITOR
-            if (Keyboard.current != null && Keyboard.current[Key.F9].wasPressedThisFrame) Flash(1f);
-#endif
             // Unscaled so it still fades if the game is paused right after a hit.
             float dt = Time.unscaledDeltaTime;
 

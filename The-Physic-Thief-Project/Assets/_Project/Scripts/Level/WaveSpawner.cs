@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using PhysicsThief.Core;
 using PhysicsThief.Enemies;
 
@@ -41,9 +40,6 @@ namespace PhysicsThief.Level
         [Header("Debug")]
         [Tooltip("Logs wave start/end, spawns and kills in the Console.")]
         [SerializeField] private bool logEvents;
-        [Tooltip("DEBUG (editor and development builds only): press this key to kill every alive enemy of the wave.")]
-        [SerializeField] private bool debugKillKeyEnabled = true;
-        [SerializeField] private Key debugKillKey = Key.N;
 
         // How often the alive enemies are checked for having left the playable space.
         private const float RescueInterval = 1f;
@@ -83,11 +79,6 @@ namespace PhysicsThief.Level
 
         private void Update()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Keyboard kb = Keyboard.current;
-            if (debugKillKeyEnabled && kb != null && kb[debugKillKey].wasPressedThisFrame) DebugKillAllAlive();
-#endif
-
             // Safety net: enemies destroyed without dying (fell out of the map, despawned) still count as gone
             if (!IsRunning) return;
             if (alive.RemoveAll(e => e == null) > 0) CheckCompleted();
