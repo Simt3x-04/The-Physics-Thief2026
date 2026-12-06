@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
 using PhysicsThief.UI;
 
 namespace PhysicsThief.Core
@@ -16,6 +17,14 @@ namespace PhysicsThief.Core
         [Header("Scenes (must be in the Scene List of Build Profiles)")]
         [SerializeField] private string mainMenuScene = "MainMenu";
         [SerializeField] private string[] levelScenes;
+
+        [Header("Tutorial")]
+        [Tooltip("Show the 'How to play' guide (TutorialScreen) when a level finishes loading. H reopens it during play.")]
+        [SerializeField] private bool showTutorialOnLevelStart = true;
+        [Tooltip("Font of the guide: the same TMP font asset as the main menu (BBH Bogle SDF).")]
+        [SerializeField] private TMP_FontAsset tutorialFont;
+
+        public TMP_FontAsset TutorialFont => tutorialFont;
 
         [Header("Status (read-only at runtime)")]
         [SerializeField] private int currentLevel;
@@ -109,7 +118,8 @@ namespace PhysicsThief.Core
             }
 
             LoadingScreen.Hide();
-            SetState(stateAfterLoad);
+            bool showTutorial = stateAfterLoad == GameState.Playing && showTutorialOnLevelStart;
+            SetState(showTutorial ? GameState.Tutorial : stateAfterLoad);
         }
 
         public void PauseGame()
@@ -121,6 +131,18 @@ namespace PhysicsThief.Core
         {
             if (gameState == GameState.Paused) SetState(GameState.Playing);
         }
+        /// <summary>Opens the "How to play" guide (H key, see TutorialScreen): gameplay freezes until it is closed.</summary>
+        public void OpenTutorial()
+        {
+            if (gameState == GameState.Playing) SetState(GameState.Tutorial);
+        }
+
+        /// <summary>Closes the guide and goes back to playing.</summary>
+        public void CloseTutorial()
+        {
+            if (gameState == GameState.Tutorial) SetState(GameState.Playing);
+        }
+
         /// <summary>Called by the LevelManager when the player's HealthComponent.OnDied event fires: displays the death screen.</summary>
         public void ReportPlayerDeath()
         {
@@ -147,11 +169,12 @@ namespace PhysicsThief.Core
             if (gameState == newState) return;
             gameState = newState;
 
-            // Paused, GameOver, and Ending all freeze gameplay time.
+            // Paused, GameOver, Ending and Tutorial all freeze gameplay time.
             // Loading resets to 1 so async scene loads proceed even after a frozen state.
             bool frozen     = newState == GameState.Paused
                            || newState == GameState.GameOver
-                           || newState == GameState.Ending;
+                           || newState == GameState.Ending
+                           || newState == GameState.Tutorial;
             bool inGameplay = newState == GameState.Playing;
 
             if (newState == GameState.Loading) Time.timeScale = 1f;
@@ -176,7 +199,8 @@ namespace PhysicsThief.Core
 
             bool frozen     = gameState == GameState.Paused
                            || gameState == GameState.GameOver
-                           || gameState == GameState.Ending;
+                           || gameState == GameState.Ending
+                           || gameState == GameState.Tutorial;
             bool inGameplay = gameState == GameState.Playing;
 
             if (gameState == GameState.Loading) Time.timeScale = 1f;

@@ -4891,6 +4891,8 @@ MonoBehaviour:
   - GameScene
   currentLevel: 0
   gameState: 0
+  showTutorialOnLevelStart: 1
+  tutorialFont: {fileID: 11400000, guid: da4a624b47ba94c688cd35673295eda3, type: 2}
 --- !u!4 &2094343330
 Transform:
   m_ObjectHideFlags: 0
