@@ -1,0 +1,134 @@
+using System.Collections.Generic;
+using UnityEngine.InputSystem;
+
+namespace PhysicsThief.Tutorial
+{
+    /// <summary>
+    /// The content of the tutorial, in order. To add a stage: build it here and add it to the list; the card, the
+    /// "Well done!" and the passage to the next stage are handled by InteractiveTutorial.
+    ///
+    /// Stage 1 - Movement: W A S D (each key once), Space (jump), Shift held while moving (sprint), C held (crouch).
+    /// Stage 2 - Copy properties: right click held on an object (scan), then a number key that really copies a property
+    ///           into the briefcase, and X that really trashes a property.
+    /// Stage 3 - Paste properties: left click that really pastes a property onto an object, and a Velocity pasted with
+    ///           hold, aim and release.
+    /// Stage 4 - Combo: two full slots selected together (number keys, not scanning), then pasted with one click.
+    /// Stage 5 - Fight: a still carrot (TutorialTarget) appears in front of the player, who hits it with launched objects
+    ///           until it is defeated.
+    /// Stage 6 - First wave: a standard wave of five carrots (TutorialWave), with tips on good combos.
+    /// </summary>
+    internal static class TutorialStages
+    {
+        private const float SprintHoldSeconds = 0.4f;
+        private const float CrouchHoldSeconds = 0.1f;
+        private const float ScanHoldSeconds = 0.3f;
+
+        public static List<TutorialStage> Build(TutorialPlayerEvents player, TutorialTarget target, TutorialWave wave)
+        {
+            return new List<TutorialStage>
+            {
+                Movement(),
+                Copy(player),
+                Paste(player),
+                Combo(player),
+                Fight(target),
+                Wave(wave)
+            };
+        }
+
+        private static TutorialStage Movement()
+        {
+            var stage = new TutorialStage { Title = "Movement", Hint = "Try every command to continue" };
+            stage.Tasks.Add(new PressKeysTask("Move",
+                new[] { Key.W, Key.A, Key.S, Key.D }, new[] { "W", "A", "S", "D" }));
+            stage.Tasks.Add(new PressKeysTask("Jump", new[] { Key.Space }, new[] { "Space" }));
+            stage.Tasks.Add(new HoldTask("Sprint", new[] { "Shift" }, "Hold while moving", SprintHoldSeconds,
+                kb => (kb[Key.LeftShift].isPressed || kb[Key.RightShift].isPressed) && AnyMoveKey(kb)));
+            stage.Tasks.Add(new HoldTask("Crouch", new[] { "C" }, "Hold", CrouchHoldSeconds,
+                kb => kb[Key.C].isPressed));
+            return stage;
+        }
+
+        // Scanning = right click held with an object under the crosshair (the scanner panel shows its properties);
+        // copying = a number pressed while scanning, and the property really landed in the briefcase.
+        private static TutorialStage Copy(TutorialPlayerEvents player)
+        {
+            var stage = new TutorialStage { Title = "Copy properties", Hint = "Copy a property, then trash it" };
+            stage.Tasks.Add(new HoldTask("Scan", new[] { "RMB" }, "Hold on an object", ScanHoldSeconds,
+                kb => player.IsScanningSomething));
+            stage.Tasks.Add(new ConditionTask("Copy", new[] { "1-5" }, "Press a number while scanning",
+                () => player.Copied > 0));
+            stage.Tasks.Add(new ConditionTask("Remove", new[] { "X" }, "Trash the active slot",
+                () => player.Trashed > 0));
+            return stage;
+        }
+
+        // Pasting = left click on an object with a property in the briefcase (for a Velocity it happens on release, once
+        // the object has been launched). The briefcase may be empty after the trash of stage 2, hence the hint.
+        private static TutorialStage Paste(TutorialPlayerEvents player)
+        {
+            var stage = new TutorialStage { Title = "Paste properties", Hint = "Copy a property, paste it on another object" };
+            stage.Tasks.Add(new ConditionTask("Paste", new[] { "LMB" }, "Click on an object",
+                () => player.Pasted > 0));
+            stage.Tasks.Add(new ConditionTask("Launch", new[] { "LMB" }, "Velocity: hold, aim, release",
+                () => player.VelocitiesLaunched > 0));
+            return stage;
+        }
+
+        // Without scanning, the number keys toggle the selection of the slots, and a paste uses every selected slot at once.
+        private static TutorialStage Combo(TutorialPlayerEvents player)
+        {
+            var stage = new TutorialStage { Title = "Combo", Hint = "Paste several properties at once" };
+            stage.Tasks.Add(new ConditionTask("Select", new[] { "1-5" }, "Select two full slots, no scan",
+                () => player.SelectedFullSlots >= 2));
+            stage.Tasks.Add(new ConditionTask("Combine", new[] { "LMB" }, "Paste them on one object",
+                () => player.Combos > 0));
+            return stage;
+        }
+
+        // A carrot that never moves nor attacks; objects launched at it (pasted velocity) hurt it, until it is defeated.
+        private static TutorialStage Fight(TutorialTarget target)
+        {
+            var stage = new TutorialStage
+            {
+                Title = "Fight",
+                Hint = "Launch objects at the carrot",
+                Maintain = target.Maintain
+            };
+            stage.Tasks.Add(new ConditionTask("Hit", new[] { "LMB" }, "Launch something at the carrot",
+                () => target.WasHit));
+            stage.Tasks.Add(new ProgressTask("Defeat", new[] { "HP" }, "Keep hitting until it falls",
+                () => target.DamageTaken));
+            return stage;
+        }
+
+        // A real wave of carrots (they move and attack), with tips on good combos in turn at the bottom of the card.
+        // The tips follow the rules of DamageRules and EnemyBase: hardness weighs the most in an impact, a soft target
+        // takes more damage, 100+ burns organic enemies (carrots are Organic), 0 or less freezes, a huge mass pins.
+        private static TutorialStage Wave(TutorialWave wave)
+        {
+            var stage = new TutorialStage
+            {
+                Title = "Your first wave",
+                Hint = "Use everything you learned",
+                Outro = "Defeat all the waves to free Gino!",
+                Maintain = wave.Maintain,
+                Tips = new[]
+                {
+                    "Tip: Hardness + Velocity = a deadly shot",
+                    "Tip: heavy, hard objects hit harder",
+                    "Tip: paste low Hardness on it, then hit it",
+                    "Tip: Temperature 100+ sets carrots on fire",
+                    "Tip: Temperature below 0 freezes them",
+                    "Tip: a huge Mass pins them to the ground"
+                }
+            };
+            stage.Tasks.Add(new ProgressTask("Clear", new[] { "Wave" }, "Defeat every carrot",
+                () => wave.Progress));
+            return stage;
+        }
+
+        private static bool AnyMoveKey(Keyboard kb) =>
+            kb[Key.W].isPressed || kb[Key.A].isPressed || kb[Key.S].isPressed || kb[Key.D].isPressed;
+    }
+}
