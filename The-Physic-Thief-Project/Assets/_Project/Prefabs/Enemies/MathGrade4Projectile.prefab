@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 5076900459872943180}
   - component: {fileID: 3972194080769053018}
   - component: {fileID: 3996893246777491410}
+  - component: {fileID: 973223364364864427}
   m_Layer: 0
   m_Name: MathGrade4Projectile
   m_TagString: Untagged
@@ -129,6 +130,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Enemies.Projectile
   Speed: 12
   Lifetime: 6
+--- !u!114 &973223364364864427
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6292747036345396811}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c30e3d644085248489e7b63a2519824a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Properties.PhysicalObject
+  definition: {fileID: 0}
+  displayName: Grade 4
+  material: 0
+  baselineProperties:
+  - type: 0
+    value: 20
+  - type: 4
+    value: 6
+  acceptsPastes: 1
 --- !u!1001 &7008770271566847952
 PrefabInstance:
   m_ObjectHideFlags: 0

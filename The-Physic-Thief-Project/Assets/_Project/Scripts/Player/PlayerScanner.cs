@@ -337,6 +337,7 @@ namespace PhysicsThief.Player
             if (SelectionContainsVelocity())
             {
                 aimTarget = target;
+                if (target.TryGetComponent(out IVelocityAimTarget aimed)) aimed.OnVelocityAimStarted();   // e.g. a projectile stops
                 OnMessage?.Invoke("Aim where it should go, then release to launch");
                 return true;
             }
@@ -444,7 +445,10 @@ namespace PhysicsThief.Player
 
         private void EndAim()
         {
+            PhysicalObject released = aimTarget;
             aimTarget = null;
+            // Unity's null check: a target destroyed while aiming is not told anything.
+            if (released != null && released.TryGetComponent(out IVelocityAimTarget aimed)) aimed.OnVelocityAimEnded();
             OnAimEnded?.Invoke();
         }
 
