@@ -22,9 +22,9 @@ namespace PhysicsThief.Enemies
             base.Launch(direction, owner, damage);
         }
 
-        protected override void OnHitTarget(IDamageable target)
+        protected override void OnHitTarget(IDamageable target, float amount)
         {
-            base.OnHitTarget(target);
+            base.OnHitTarget(target, amount);
             if (target is Component c)
             {
                 HealthComponent hc = c.GetComponentInParent<HealthComponent>();

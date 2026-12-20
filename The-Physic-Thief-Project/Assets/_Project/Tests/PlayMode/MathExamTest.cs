@@ -24,13 +24,13 @@ public class MathExamTest
     private const float SpreadAngle = 15f;
     private const int RadialCount = 12;
     private const float RadialRadius = 1f;
-    private const float Grade4Damage = 15f;
-    private const float Grade3Damage = 25f;
+    private const float Grade5Damage = 15f;   // phase one
+    private const float Grade4Damage = 25f;   // phase two
     private const float PhaseTwoPercentage = 0.5f;
     private const float PhaseTwoSpeedMult = 1.5f;
 
+    private const string Grade5Name = "Grade5Template";
     private const string Grade4Name = "Grade4Template";
-    private const string Grade3Name = "Grade3Template";
 
     private readonly List<Object> spawned = new List<Object>();
     private GameObject bossGo;
@@ -85,10 +85,10 @@ public class MathExamTest
         SetField(data, "turnSpeed", 360f);
         SetField(data, "damageReduction", 0f);
 
+        SetField(data, "gradeFivePrefab", CreateProjectileTemplate(Grade5Name));
         SetField(data, "gradeFourPrefab", CreateProjectileTemplate(Grade4Name));
-        SetField(data, "gradeThreePrefab", CreateProjectileTemplate(Grade3Name));
+        SetField(data, "gradeFiveDamage", Grade5Damage);
         SetField(data, "gradeFourDamage", Grade4Damage);
-        SetField(data, "gradeThreeDamage", Grade3Damage);
         SetField(data, "phaseTwoHPPercentage", PhaseTwoPercentage);
         SetField(data, "phaseTwoSpeedMult", PhaseTwoSpeedMult);
         SetField(data, "attackInterval", AttackInterval);
@@ -182,7 +182,7 @@ public class MathExamTest
     }
 
     // ------------------------------------------------------------------
-    // 2. Starts in phase one: grade 4, normal speed
+    // 2. Starts in phase one: grade 5, normal speed
     // ------------------------------------------------------------------
     [UnityTest]
     public IEnumerator MathExam_StartsInPhaseOne()
@@ -191,7 +191,7 @@ public class MathExamTest
         yield return BuildScene(new Vector3(0f, 0f, 8f), new BossAttackPattern[0], (b, d, t) => boss = b);
 
         Assert.IsFalse(boss.IsPhaseTwo, "The boss should start in phase one");
-        Assert.AreEqual(4, boss.CurrentGrade, "In phase one the boss throws '4'");
+        Assert.AreEqual(5, boss.CurrentGrade, "In phase one the boss throws '5'");
         Assert.AreEqual(1f, boss.SpeedMult, 0.0001f, "In phase one the speed multiplier is 1");
     }
 
@@ -219,7 +219,7 @@ public class MathExamTest
         boss.TakeDamage(1f);
         yield return null;
         Assert.IsTrue(boss.IsPhaseTwo, $"Phase two did not start at {PhaseTwoPercentage:P0} HP");
-        Assert.AreEqual(3, boss.CurrentGrade, "In phase two the boss throws '3'");
+        Assert.AreEqual(4, boss.CurrentGrade, "In phase two the boss throws '4'");
         Assert.AreEqual(PhaseTwoSpeedMult, boss.SpeedMult, 0.0001f, "Wrong phase-two speed multiplier");
         CollectionAssert.AreEqual(new[] { 2 }, events, "PhaseChanged should fire once with 2");
 
@@ -231,10 +231,10 @@ public class MathExamTest
     }
 
     // ------------------------------------------------------------------
-    // 4. A single '4' is aimed at the player, owned by the boss, and deals grade-4 damage
+    // 4. A single '5' is aimed at the player, owned by the boss, and deals grade-5 damage
     // ------------------------------------------------------------------
     [UnityTest]
-    public IEnumerator MathExam_SingleShot_AimsAtPlayer_AndDealsGradeFourDamage()
+    public IEnumerator MathExam_SingleShot_AimsAtPlayer_AndDealsGradeFiveDamage()
     {
         MathExamMiniBoss boss = null;
         DummyTarget target = null;
@@ -245,18 +245,18 @@ public class MathExamTest
         Assert.AreEqual(1, shots.Count, "A Single attack should fire exactly one projectile");
 
         var shot = shots[0];
-        StringAssert.StartsWith(Grade4Name, shot.name, "Phase one should use the grade-4 prefab");
-        Assert.AreEqual(Grade4Damage, shot.Damage, 0.001f, "The '4' should carry Grade Four Damage");
+        StringAssert.StartsWith(Grade5Name, shot.name, "Phase one should use the grade-5 prefab");
+        Assert.AreEqual(Grade5Damage, shot.Damage, 0.001f, "The '5' should carry Grade Five Damage");
 
         Vector3 firePos = bossGo.transform.position + Vector3.up * FirePointHeight;
         Vector3 expected = (playerPos + Vector3.up * 1f - firePos).normalized; // eyeHeight = 1
-        Assert.Less(Vector3.Angle(expected, Dir(shot)), 1f, "The '4' is not aimed at the player");
+        Assert.Less(Vector3.Angle(expected, Dir(shot)), 1f, "The '5' is not aimed at the player");
 
         float end = Time.time + 3f;
         while (target.Hits == 0 && Time.time < end) yield return null;
 
-        Assert.AreEqual(1, target.Hits, "The '4' did not hit the player");
-        Assert.AreEqual(Grade4Damage, target.TotalDamage, 0.001f, "The player took the wrong damage");
+        Assert.AreEqual(1, target.Hits, "The '5' did not hit the player");
+        Assert.AreEqual(Grade5Damage, target.TotalDamage, 0.001f, "The player took the wrong damage");
     }
 
     // ------------------------------------------------------------------
@@ -326,10 +326,10 @@ public class MathExamTest
     }
 
     // ------------------------------------------------------------------
-    // 8. Phase two: grade-3 prefab and damage, bigger spread
+    // 8. Phase two: grade-4 prefab and damage, bigger spread
     // ------------------------------------------------------------------
     [UnityTest]
-    public IEnumerator MathExam_PhaseTwo_ThrowsThrees_WithBiggerSpread()
+    public IEnumerator MathExam_PhaseTwo_ThrowsFours_WithBiggerSpread()
     {
         MathExamMiniBoss boss = null;
         yield return BuildScene(new Vector3(0f, 0f, 8f), new[] { BossAttackPattern.Spread }, (b, d, t) => boss = b);
@@ -342,8 +342,8 @@ public class MathExamTest
         Assert.AreEqual(SpreadPhaseTwo, shots.Count, "In phase two the spread should use Spread Count Phase Two");
         foreach (var p in shots)
         {
-            StringAssert.StartsWith(Grade3Name, p.name, "Phase two should use the grade-3 prefab");
-            Assert.AreEqual(Grade3Damage, p.Damage, 0.001f, "The '3' should carry Grade Three Damage");
+            StringAssert.StartsWith(Grade4Name, p.name, "Phase two should use the grade-4 prefab");
+            Assert.AreEqual(Grade4Damage, p.Damage, 0.001f, "The '4' should carry Grade Four Damage");
         }
     }
 
