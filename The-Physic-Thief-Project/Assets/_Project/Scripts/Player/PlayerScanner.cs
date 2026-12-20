@@ -8,6 +8,8 @@ namespace PhysicsThief.Player
     /// <summary>
     /// Briefcase scanner (GDD 3.1). Hold right click to scan; while scanning, keys 1-5 copy the attribute of the
     /// aimed object into the first free slot; without scanning, keys 1-5 select slots; left click pastes.
+    /// After a copy, the same attribute of the same object is on cooldown for a few seconds (its other attributes are not),
+    /// so one scan cannot fill several slots with the same value, e.g. the campfire's Temperature.
     /// When the selected slots include Velocity, pasting becomes "hold and release": hold the left click on the
     /// object, aim at where it should go, release to launch it there. It talks to the HUD only through events.
     /// </summary>
@@ -21,6 +23,11 @@ namespace PhysicsThief.Player
         [Header("Scanning")]
         [SerializeField] private float rayDistance = 15f;
         [SerializeField] private LayerMask scanLayer = ~0;
+
+        [Header("Copy cooldown")]
+        [Tooltip("Seconds before the same attribute can be copied again from the same object. Its other attributes " +
+                 "stay copyable meanwhile. 0 turns the cooldown off.")]
+        [SerializeField, Min(0f)] private float copyCooldown = 5f;
 
         [Header("Moving targets (birds)")]
         [Tooltip("Seconds the scanner keeps a bird after the crosshair has slipped off it.")]
@@ -269,20 +276,35 @@ namespace PhysicsThief.Player
             return false;
         }
 
-        /// <summary>Copies the attribute of the scanned object into the first free slot. True if it worked.</summary>
+        /// <summary>
+        /// Copies the attribute of the scanned object into the first free slot. True if it worked.
+        /// Refused while that attribute of that object is still on cooldown from the previous copy.
+        /// </summary>
         public bool CopyProperty(AttributeType type)
         {
-            if (CurrentTarget == null)
+            PhysicalObject target = CurrentTarget;
+            if (target == null)
             {
                 OnMessage?.Invoke("Hold right click and aim at an object to copy");
                 return false;
             }
 
-            CopyResult result = inventory.Model.TryAdd(new PropertyValue(type, CurrentTarget.GetValue(type)));
+            float wait = target.GetCopyCooldown(type);
+            if (wait > 0f)
+            {
+                OnMessage?.Invoke(type + " of " + target.DisplayName + " is recharging - wait " + Mathf.CeilToInt(wait) + "s");
+                return false;
+            }
+
+            CopyResult result = inventory.Model.TryAdd(new PropertyValue(type, target.GetValue(type)));
             string message = result.ToMessage();
             if (message != null) OnMessage?.Invoke(message);
-            if (result == CopyResult.Success) OnPropertyCopied?.Invoke(type);
-            return result == CopyResult.Success;
+            if (result != CopyResult.Success) return false;   // nothing taken: no cooldown
+
+            // Started before the event, so the HUD that listens to it already shows the cooldown.
+            target.StartCopyCooldown(type, copyCooldown);
+            OnPropertyCopied?.Invoke(type);
+            return true;
         }
 
         // ---------- paste ----------
