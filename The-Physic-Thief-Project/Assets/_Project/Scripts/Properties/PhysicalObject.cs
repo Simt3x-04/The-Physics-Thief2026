@@ -27,6 +27,9 @@ namespace PhysicsThief.Properties
         private readonly Dictionary<AttributeType, TemporaryOverride> activeOverrides = new Dictionary<AttributeType, TemporaryOverride>();
         private readonly List<AttributeType> expiredBuffer = new List<AttributeType>();
 
+        // Game time (Time.time) at which each attribute can be copied FROM this object again.
+        private readonly Dictionary<AttributeType, float> copyCooldownEnds = new Dictionary<AttributeType, float>();
+
         private Vector3 launchDirection;
 
         public PhysicalObjectDefinitionSO Definition => definition;
@@ -118,6 +121,22 @@ namespace PhysicsThief.Properties
             return activeOverrides.TryGetValue(type, out TemporaryOverride o) ? o.duration : 0f;
         }
 
+        /// <summary>
+        /// Blocks copying 'type' FROM this object for 'seconds' (game time: it stops while the game is paused).
+        /// Only that attribute is blocked: the other ones can still be copied meanwhile.
+        /// </summary>
+        public void StartCopyCooldown(AttributeType type, float seconds)
+        {
+            if (seconds <= 0f) return;
+            copyCooldownEnds[type] = Time.time + seconds;
+        }
+
+        /// <summary>Seconds before 'type' can be copied again from this object (0 if it can be copied now).</summary>
+        public float GetCopyCooldown(AttributeType type)
+        {
+            return copyCooldownEnds.TryGetValue(type, out float end) ? Math.Max(0f, end - Time.time) : 0f;
+        }
+
         /// <summary>The 5 attributes with their current values.</summary>
         public IReadOnlyList<PropertyValue> GetScannableProperties()
         {
@@ -142,9 +161,10 @@ namespace PhysicsThief.Properties
             OnPropertyValueChanged?.Invoke(type, clamped);
         }
 
-        /// <summary>Removes all overrides (room reset) and notifies the listeners.</summary>
+        /// <summary>Removes all overrides and copy cooldowns (room reset) and notifies the listeners.</summary>
         public void ResetState()
         {
+            copyCooldownEnds.Clear();
             expiredBuffer.Clear();
             expiredBuffer.AddRange(activeOverrides.Keys);
             activeOverrides.Clear();
