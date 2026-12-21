@@ -68,6 +68,9 @@ namespace PhysicsThief.UI
             SetFadeAlpha(0f);
             SetFadeRaycast(false);  // only intercept clicks after the screen fades in
 
+            // No illustration assigned yet: hide the slot instead of showing an empty white box.
+            if (ginoImage != null) ginoImage.enabled = ginoImage.sprite != null;
+
             // If health is pre-assigned in Inspector, bind immediately.
             if (playerHealth != null)
                 SubscribeToHealth(playerHealth);
