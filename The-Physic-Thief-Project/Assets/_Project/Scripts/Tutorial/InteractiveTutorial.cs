@@ -112,6 +112,12 @@ namespace PhysicsThief.Tutorial
                 DebugSkip();
                 return;
             }
+            // DEBUG: N skips the current stage only. Not in the final build.
+            if (Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame && Time.timeScale > 0f && !completing)
+            {
+                DebugSkipStage();
+                return;
+            }
             // DEBUG: B shows / hides the closing banner without completing anything. Not in the final build.
             if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame && !completing)
                 view.ToggleBanner(stages[stages.Count - 1].Outro);
@@ -138,6 +144,19 @@ namespace PhysicsThief.Tutorial
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>DEBUG: goes straight to the next stage; from the last one, ends the tutorial.</summary>
+        private void DebugSkipStage()
+        {
+            if (stageIndex + 1 >= stages.Count)
+            {
+                DebugSkip();
+                return;
+            }
+            target.Remove();   // the still carrot, if this was the fight stage
+            Debug.Log($"[InteractiveTutorial] Stage \"{Stage.Title}\" skipped (debug key N).", this);
+            ShowStage(stageIndex + 1);
+        }
+
         /// <summary>DEBUG: ends the tutorial now, from any stage, and removes its enemies. The real game starts.</summary>
         private void DebugSkip()
         {
@@ -146,7 +165,7 @@ namespace PhysicsThief.Tutorial
             wave.Cancel();
             finished = true;
             view.SetVisible(false);
-            Debug.Log("[InteractiveTutorial] Tutorial skipped (debug key T).", this);
+            Debug.Log("[InteractiveTutorial] Tutorial skipped (debug key).", this);
         }
 #endif
 
