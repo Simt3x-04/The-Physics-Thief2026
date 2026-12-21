@@ -103,6 +103,11 @@ namespace PhysicsThief.Player
         private float slideTimer;
         private Vector3 slideDirection;
         private float normalHeight;
+        private float feetHeight;   // bottom of the capsule: it must not move when the height changes
+
+        /// <summary>Read by PlayerBodyAnimator.</summary>
+        public bool IsSliding => isSliding;
+        public bool IsCrouching => isCrouching;
 
         void Start()
         {
@@ -132,6 +137,10 @@ namespace PhysicsThief.Player
             mainCamera.nearClipPlane = 0.03f;
 
             normalHeight = controller.height;
+            feetHeight = controller.center.y - controller.height * 0.5f;
+
+            // Run, crouch and jump animation of the body.
+            if (GetComponent<PlayerBodyAnimator>() == null) gameObject.AddComponent<PlayerBodyAnimator>();
             normalCameraHeight = cameraHeight;
 
             // Hide the models that block the first-person view, but keep their shadows.
@@ -217,13 +226,13 @@ namespace PhysicsThief.Player
                 if (Input.GetKey(KeyCode.C))
                 {
                     isCrouching = true;
-                    controller.height = slideHeight;
+                    SetCapsuleHeight(slideHeight);
                     currentSpeed = crouchSpeed;
                 }
-                else if (isCrouching)
+                else if (isCrouching && CanStandUp())
                 {
                     isCrouching = false;
-                    controller.height = normalHeight;
+                    SetCapsuleHeight(normalHeight);
                 }
 
                 if (!isCrouching)
@@ -296,7 +305,7 @@ namespace PhysicsThief.Player
         {
             isSliding = true;
             slideTimer = slideDuration;
-            controller.height = slideHeight;
+            SetCapsuleHeight(slideHeight);
 
             float moveX = Input.GetAxis("Horizontal");
             float moveZ = Input.GetAxis("Vertical");
@@ -324,11 +333,37 @@ namespace PhysicsThief.Player
             }
         }
 
+        /// <summary>
+        /// Changes the capsule from the top: the feet stay on the ground.
+        /// (Changing only the height shrinks it from both ends, and the body sank half a meter into the ground.)
+        /// </summary>
+        private void SetCapsuleHeight(float height)
+        {
+            Vector3 center = controller.center;
+            center.y = feetHeight + height * 0.5f;
+            controller.height = height;
+            controller.center = center;
+        }
+
+        /// <summary>False while something low is above the head: Gino stays crouched instead of going through it.</summary>
+        private bool CanStandUp()
+        {
+            float radius = controller.radius * 0.9f;
+            Vector3 origin = transform.position + Vector3.up * (feetHeight + controller.height - radius);
+            foreach (RaycastHit hit in Physics.SphereCastAll(origin, radius, Vector3.up, normalHeight - controller.height,
+                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                // distance 0 = already touching at the start (ground, walls beside the player): not a ceiling
+                if (hit.distance > 0f && !hit.collider.transform.IsChildOf(transform)) return false;
+            }
+            return true;
+        }
+
         private void EndSlide()
         {
             isSliding = false;
             isCrouching = false;
-            controller.height = normalHeight;
+            SetCapsuleHeight(normalHeight);
         }
 
         /// <summary>TODO: Sign up for input events and healthComp.OnDied.</summary>
