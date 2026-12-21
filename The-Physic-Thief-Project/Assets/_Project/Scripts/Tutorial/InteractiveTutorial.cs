@@ -30,7 +30,7 @@ namespace PhysicsThief.Tutorial
     {
         private const float PopWaitSeconds = 0.35f;   // lets the last key cap finish its pop before "Well done!"
         private const float WellDoneSeconds = 1.5f;
-        private const float OutroSeconds = 4f;        // "Well done!" with a closing message (TutorialStage.Outro)
+        private const float OutroSeconds = 5f;        // "Well done!" with a closing message (TutorialStage.Outro)
         private const float TipSeconds = 5f;          // each tip (and the hint before them) stays this long
 
         private static InteractiveTutorial active;
@@ -105,6 +105,18 @@ namespace PhysicsThief.Tutorial
             view.SetVisible(playing && !finished);
             if (!playing || finished) return;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // DEBUG: T completes the whole tutorial at once. Not in the final build.
+            if (Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame && Time.timeScale > 0f)
+            {
+                DebugSkip();
+                return;
+            }
+            // DEBUG: B shows / hides the closing banner without completing anything. Not in the final build.
+            if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame && !completing)
+                view.ToggleBanner(stages[stages.Count - 1].Outro);
+#endif
+
             view.Animate();
             if (completing) return;
 
@@ -124,6 +136,19 @@ namespace PhysicsThief.Tutorial
 
             if (allDone) StartCoroutine(CompleteStage());
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>DEBUG: ends the tutorial now, from any stage, and removes its enemies. The real game starts.</summary>
+        private void DebugSkip()
+        {
+            StopAllCoroutines();
+            target.Remove();
+            wave.Cancel();
+            finished = true;
+            view.SetVisible(false);
+            Debug.Log("[InteractiveTutorial] Tutorial skipped (debug key T).", this);
+        }
+#endif
 
         private void ShowStage(int index)
         {

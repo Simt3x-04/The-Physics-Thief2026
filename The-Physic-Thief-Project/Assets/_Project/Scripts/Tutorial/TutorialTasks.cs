@@ -23,7 +23,7 @@ namespace PhysicsThief.Tutorial
         /// <summary>Optional tips shown in turn in place of the hint, a few seconds each.</summary>
         public string[] Tips;
 
-        /// <summary>Optional message shown under "Well done!" when the stage ends; it stays on screen a little longer.</summary>
+        /// <summary>Optional message shown big in the middle of the screen when the stage ends (OutroSeconds).</summary>
         public string Outro;
 
         public readonly List<TutorialTask> Tasks = new List<TutorialTask>();

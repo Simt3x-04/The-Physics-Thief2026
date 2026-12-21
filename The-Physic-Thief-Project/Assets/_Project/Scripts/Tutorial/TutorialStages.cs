@@ -15,7 +15,7 @@ namespace PhysicsThief.Tutorial
     /// Stage 4 - Combo: two full slots selected together (number keys, not scanning), then pasted with one click.
     /// Stage 5 - Fight: a still carrot (TutorialTarget) appears in front of the player, who hits it with launched objects
     ///           until it is defeated.
-    /// Stage 6 - First wave: a standard wave of five carrots (TutorialWave), with tips on good combos.
+    /// Stage 6 - First wave: a standard wave of three carrots (TutorialWave), with tips on good combos.
     /// </summary>
     internal static class TutorialStages
     {

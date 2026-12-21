@@ -32,6 +32,12 @@ namespace PhysicsThief.Tutorial
         private const float KeyTextSize = 26f;      // single letters on the key caps
         private const float LongKeyTextSize = 20f;  // "SPACE", "SHIFT"...
 
+        private const float BannerTextSize = 38f;
+
+        private const float BannerWidth = 600f;          // centred: wider would cover the card on 16:10 screens
+        private const float BannerHeight = 84f;
+        private const float BannerScreenHeight = 0.68f;   // 0 = bottom of the screen, 1 = top: above the crosshair
+        private const float BannerFadeSpeed = 4f;         // 1 / seconds
         private const float CardWidth = 560f;
         private const float CardX = 40f;
         private const float SlideIn = 40f;
@@ -72,6 +78,9 @@ namespace PhysicsThief.Tutorial
         private readonly TextMeshProUGUI title;
         private readonly TextMeshProUGUI hint;
         private readonly RectTransform rowsRoot;
+        private readonly CanvasGroup banner;
+        private readonly TextMeshProUGUI bannerText;
+        private bool bannerShown;
         private readonly List<Row> rows = new List<Row>();
         private TMP_FontAsset font;
 
@@ -124,12 +133,31 @@ namespace PhysicsThief.Tutorial
             hintRect.pivot = new Vector2(0.5f, 0f);
             hintRect.anchoredPosition = new Vector2(0f, HintBottom);
             hintRect.sizeDelta = new Vector2(-Pad * 2f, HintHeight);
+
+            // Closing message, big and in the middle of the screen (hidden until ShowWellDone gets one).
+            RectTransform bannerRect = Rounded("Banner", root.transform, PanelColor, 1.2f);
+            bannerRect.anchorMin = bannerRect.anchorMax = new Vector2(0.5f, BannerScreenHeight);
+            bannerRect.sizeDelta = new Vector2(BannerWidth, BannerHeight);
+            banner = bannerRect.gameObject.AddComponent<CanvasGroup>();
+            banner.alpha = 0f;
+            banner.blocksRaycasts = false;
+            banner.interactable = false;
+
+            bannerText = Text("Text", bannerRect, "", BannerTextSize, TextColor, TextAlignmentOptions.Center);
+            bannerText.characterSpacing = 3f;
+            ShrinkToFit(bannerText, 30f);
+            RectTransform bannerTextRect = bannerText.rectTransform;
+            bannerTextRect.anchorMin = Vector2.zero;
+            bannerTextRect.anchorMax = Vector2.one;
+            bannerTextRect.offsetMin = new Vector2(Pad, 0f);
+            bannerTextRect.offsetMax = new Vector2(-Pad, 0f);
         }
 
         /// <summary>Shown or hidden at once (pause menu, death screen, end of the tutorial).</summary>
         public void SetVisible(bool visible)
         {
             if (card.gameObject.activeSelf != visible) card.gameObject.SetActive(visible);
+            if (banner.gameObject.activeSelf != visible) banner.gameObject.SetActive(visible);
         }
 
         /// <summary>Uses the HUD / menu font for every text of the card.</summary>
@@ -137,6 +165,7 @@ namespace PhysicsThief.Tutorial
         {
             font = FindFont();
             ApplyFont(card.gameObject);
+            ApplyFont(banner.gameObject);
         }
 
         /// <summary>Replaces the title, the hint and the rows with the ones of the stage.</summary>
@@ -144,7 +173,6 @@ namespace PhysicsThief.Tutorial
         {
             title.text = stage.Title;
             hint.text = stage.Hint;
-            hint.color = TextSoft;
 
             foreach (Row row in rows) Object.Destroy(row.Group.gameObject);
             rows.Clear();
@@ -159,18 +187,27 @@ namespace PhysicsThief.Tutorial
             hint.text = text;
         }
 
-        /// <summary>"Well done!" as title; 'message' (may be null) in place of the hint.</summary>
+        /// <summary>"Well done!" as title; 'message' (may be null) on the banner in the middle of the screen.</summary>
         public void ShowWellDone(string message)
         {
             title.text = "Well done!";
-            hint.text = message ?? "";
-            hint.color = message != null ? TextColor : TextSoft;   // a closing message stands out
+            hint.text = "";
+            bannerText.text = message ?? "";
+            bannerShown = message != null;
+        }
+
+        /// <summary>DEBUG: shows the banner with 'message', or hides it if it is already there. The card does not change.</summary>
+        public void ToggleBanner(string message)
+        {
+            bannerShown = !bannerShown;
+            if (bannerShown) bannerText.text = message;
         }
 
         /// <summary>Call every frame while the card is visible: fills the caps, pops the full ones, dims finished rows.</summary>
         public void Animate()
         {
             float dt = Time.unscaledDeltaTime;
+            banner.alpha = Mathf.MoveTowards(banner.alpha, bannerShown ? 1f : 0f, dt * BannerFadeSpeed);
             foreach (Row row in rows)
             {
                 for (int i = 0; i < row.Caps.Length; i++)
@@ -194,7 +231,11 @@ namespace PhysicsThief.Tutorial
         }
 
         public IEnumerator FadeIn() => Fade(0f, 1f, FadeInSeconds);
-        public IEnumerator FadeOut() => Fade(1f, 0f, FadeOutSeconds);
+        public IEnumerator FadeOut()
+        {
+            bannerShown = false;   // Animate fades it out together with the card
+            return Fade(1f, 0f, FadeOutSeconds);
+        }
 
         /// <summary>Fades and slides the card in from the left (or out to the left).</summary>
         private IEnumerator Fade(float from, float to, float seconds)

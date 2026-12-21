@@ -85,6 +85,15 @@ namespace PhysicsThief.Tutorial
             enemy.Died += HandleDied;
         }
 
+        /// <summary>Takes the target away without defeating it (tutorial skipped).</summary>
+        public void Remove()
+        {
+            if (enemy == null || enemy.IsDead) return;
+            enemy.Died -= HandleDied;
+            Object.Destroy(enemy.gameObject);
+            enemy = null;
+        }
+
         private void HandleDied(EnemyBase dead)
         {
             dead.Died -= HandleDied;

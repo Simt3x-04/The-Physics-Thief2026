@@ -6,7 +6,7 @@ using PhysicsThief.Level;
 namespace PhysicsThief.Tutorial
 {
     /// <summary>
-    /// The wave of the last stage: a normal wave (LevelManager.TutorialWave, five AngryCarrots) run by a normal
+    /// The wave of the last stage: a normal wave (LevelManager.TutorialWave, three AngryCarrots) run by a normal
     /// WaveSpawner (LevelManager.TutorialWaveSpawner), so it has everything a standard wave has: spawn points away from
     /// the player, a cap on the enemies alive at once, full AI, the "Enemies left" counter and "Wave cleared!".
     /// On "Snooze and retry" the enemies of the wave are removed and the wave starts again, like the WaveDirector does.
@@ -41,6 +41,14 @@ namespace PhysicsThief.Tutorial
             if (IsCleared) return;
             if (!started) Begin();
             else if (restartAt >= 0f && Time.time >= restartAt) Restart();
+        }
+
+        /// <summary>Stops the wave and removes its enemies (tutorial skipped).</summary>
+        public void Cancel()
+        {
+            if (!started || IsCleared) return;
+            Dispose();
+            spawner.StopWave(true);
         }
 
         public void Dispose()
