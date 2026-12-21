@@ -1,0 +1,24 @@
+Models of the property props (PO_* in Prefabs/PhysicalObjects/PropertyProps)
+==========================================================================
+Source: Poly Pizza (https://poly.pizza), downloaded 2026-12-21.
+Licence of every model: CC0 1.0, public domain dedication
+(https://creativecommons.org/publicdomain/zero/1.0/): free to use and modify, also commercially, no attribution required.
+
+Changes: resized, converted from GLB to FBX, some colours adjusted. Fan blades, helicopter rotor and car wheels were
+split off so that they can turn. White marks were added to the tyres and gas flames to the stove.
+
+Cauldron    "Cauldron" by Quaternius    https://poly.pizza/m/QaWJOPa6Gt
+GasStove    "Stove Single" by Kay Lousberg  https://poly.pizza/m/XV1rkrPaxX
+IceCream    "Ice Cream" by Quaternius    https://poly.pizza/m/iZiAPq7Sne
+Cannon      "Cannon" by Quaternius    https://poly.pizza/m/J15vlPVvKK
+Safe        "Safe" by CreativeTrio  https://poly.pizza/m/N4egHD2Vms
+Bell        "Bell" by Quaternius    https://poly.pizza/m/cILuaO115Y
+DeskFan     "Desk Fan" by CreativeTrio  https://poly.pizza/m/OlTLyyXoXY
+Helicopter  "Helicopter" by kazuma        https://poly.pizza/m/EQJ2MECUbx
+RaceCar     "Racing car" by scaranto      https://poly.pizza/m/EMcTJiXibv
+Speaker     "Speaker" by iPoly3D       https://poly.pizza/m/zOQOThSpuo
+Compass     "Compass" by Quaternius    https://poly.pizza/m/LlnxQPETHh
+RadarDish   "Roof Radar" by Quaternius    https://poly.pizza/m/V7XQDxF8JC
+Crystal     "Crystal" by iPoly3D       https://poly.pizza/m/BpirJ95GzN
+Shield      "Shield" by Quaternius    https://poly.pizza/m/xoHSnOjsBG
+RubberDuck  "Rubber Duck" by CreativeTrio  https://poly.pizza/m/oH3dEdlDpB
