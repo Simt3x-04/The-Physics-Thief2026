@@ -23,6 +23,9 @@ namespace PhysicsThief.Properties
         [Tooltip("Off for objects that can only be scanned (copy FROM them) and have no reactors to use a pasted value, " +
                  "e.g. apples and apple trees. The scanner then refuses the paste and keeps the slot.")]
         [SerializeField] private bool acceptsPastes = true;
+        [Tooltip("Off for objects fixed in place, e.g. the glass case: a Velocity cannot be pasted on them, everything else can. " +
+                 "The scanner then refuses the paste and keeps the slot.")]
+        [SerializeField] private bool acceptsVelocity = true;
 
         private readonly Dictionary<AttributeType, TemporaryOverride> activeOverrides = new Dictionary<AttributeType, TemporaryOverride>();
         private readonly List<AttributeType> expiredBuffer = new List<AttributeType>();
@@ -39,6 +42,9 @@ namespace PhysicsThief.Properties
 
         /// <summary>False for scan-only objects: the scanner does not paste on them (the slot is kept).</summary>
         public bool AcceptsPastes => acceptsPastes;
+
+        /// <summary>False for objects fixed in place: the scanner does not paste a Velocity on them (the slot is kept).</summary>
+        public bool AcceptsVelocity => acceptsVelocity;
 
         /// <summary>Direction chosen when the current Velocity was pasted (zero if none). Read by RigidbodyReactor.</summary>
         public Vector3 LaunchDirection => launchDirection;
