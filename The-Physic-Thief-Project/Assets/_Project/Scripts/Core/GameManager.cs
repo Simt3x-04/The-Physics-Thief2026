@@ -26,6 +26,14 @@ namespace PhysicsThief.Core
 
         public TMP_FontAsset TutorialFont => tutorialFont;
 
+        [Header("Retry")]
+        [Tooltip("On: 'Snooze and retry' loads the level again, so everything is as in a new game: start point, briefcase, " +
+                 "power-ups, puzzles, props and waves. Off: the player goes back to the last checkpoint and keeps the progress.")]
+        [SerializeField] private bool restartLevelOnRetry = true;
+
+        /// <summary>True if "Snooze and retry" loads the level again instead of going back to the last checkpoint.</summary>
+        public bool RestartLevelOnRetry => restartLevelOnRetry;
+
         [Header("Status (read-only at runtime)")]
         [SerializeField] private int currentLevel;
         [SerializeField] private GameState gameState = GameState.MainMenu;
@@ -69,7 +77,10 @@ namespace PhysicsThief.Core
         /// <summary>Triggered on every state change: HUDs, screens, and audio register here.</summary>
         public event Action<GameState> OnGameStateChanged;
 
-        /// <summary>This is triggered when the player chooses "Snooze and retry": the LevelManager respawns the player and resets the area.</summary>
+        /// <summary>
+        /// Triggered by "Snooze and retry" when the level is NOT restarted from scratch (see RestartLevelOnRetry):
+        /// the LevelManager respawns the player and resets the area.
+        /// </summary>
         public event Action OnRetryRequested;
 
         public void StartGame()
@@ -97,7 +108,7 @@ namespace PhysicsThief.Core
             StartCoroutine(LoadSceneRoutine(mainMenuScene, GameState.MainMenu));
         }
 
-        private IEnumerator LoadSceneRoutine(string sceneName, GameState stateAfterLoad)
+        private IEnumerator LoadSceneRoutine(string sceneName, GameState stateAfterLoad, bool allowTutorial = true)
         {
             if (!Application.CanStreamedLevelBeLoaded(sceneName))
             {
@@ -118,7 +129,7 @@ namespace PhysicsThief.Core
             }
 
             LoadingScreen.Hide();
-            bool showTutorial = stateAfterLoad == GameState.Playing && showTutorialOnLevelStart;
+            bool showTutorial = allowTutorial && stateAfterLoad == GameState.Playing && showTutorialOnLevelStart;
             SetState(showTutorial ? GameState.Tutorial : stateAfterLoad);
         }
 
@@ -150,9 +161,17 @@ namespace PhysicsThief.Core
         }
 
         /// <summary>Button "Snooze and retry" of the death screen.</summary>
-        public void RetryFromCheckpoint()
+        public void Retry()
         {
             if (gameState != GameState.GameOver) return;
+
+            if (restartLevelOnRetry)
+            {
+                // The guide has just been read: H opens it again.
+                StartCoroutine(LoadSceneRoutine(SceneManager.GetActiveScene().name, GameState.Playing, allowTutorial: false));
+                return;
+            }
+
             SetState(GameState.Playing);
             OnRetryRequested?.Invoke();
         }
