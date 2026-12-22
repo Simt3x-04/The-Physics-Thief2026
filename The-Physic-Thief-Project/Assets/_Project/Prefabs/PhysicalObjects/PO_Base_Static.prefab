@@ -215,7 +215,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsThief.Properties.Reactors.HardnessReactor
   physObj: {fileID: 0}
-  fragileThreshold: 2
+  fragileThreshold: 3
   rigidThreshold: 8
   shatterImpactSpeed: 4
   fragileTint: {r: 1, g: 0.8, b: 0.88, a: 1}

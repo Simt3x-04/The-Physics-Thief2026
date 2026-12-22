@@ -336,6 +336,12 @@ namespace PhysicsThief.Player
 
             if (SelectionContainsVelocity())
             {
+                if (!target.AcceptsVelocity)
+                {
+                    OnMessage?.Invoke(target.DisplayName + " cannot be moved: nothing pasted");
+                    return false;
+                }
+
                 aimTarget = target;
                 if (target.TryGetComponent(out IVelocityAimTarget aimed)) aimed.OnVelocityAimStarted();   // e.g. a projectile stops
                 OnMessage?.Invoke("Aim where it should go, then release to launch");

@@ -7,7 +7,7 @@ namespace PhysicsThief.Properties.Reactors
     public enum HardnessState
     {
         Normal,
-        Fragile,   // pasted hardness <= fragile threshold
+        Fragile,   // pasted hardness <= fragile threshold (1, 2, 3)
         Rigid      // pasted hardness >= rigid threshold
     }
 
@@ -15,15 +15,21 @@ namespace PhysicsThief.Properties.Reactors
     /// Hardness (GDD 3.2). Hardness is mostly DATA: the object's value is read by other systems (e.g. the damage
     /// formula, a projectile deciding whether it is blocked, fall damage on a soft surface).
     /// This reactor only adds what happens when a hardness is PASTED:
-    /// - Fragile (&lt;= 2): the object shatters for good if it hits something fast enough (GDD 3.8). Enemies are the
+    /// - Fragile (&lt;= 3): the object shatters for good if it hits something fast enough (GDD 3.8). Enemies are the
     ///   exception: a soft enemy takes more damage from blows instead (DamageRules.Vulnerability).
+    /// - From 4 up it survives the blow, and it is hard enough to shatter the fragile things it hits. Whatever is softer
+    ///   (a feather, paper) shatters nothing, however fast it is; a pasted hardness counts.
     /// - Rigid (&gt;= 8): diamond-rigid, tinted. Bulletproof cover and stable bridges are decided by whoever reads IsRigid.
-    /// The base hardness never triggers anything (a pillow does not shatter just because its hardness is 1).
+    /// The base hardness never triggers anything (a pillow does not shatter just because its hardness is 1), except on glass
+    /// and ice, which are brittle from the start: they shatter without any paste, unless a higher hardness protects them.
+    /// Things that are soft by nature (base hardness up to 3: a feather, paper) never shatter, not even with a low hardness
+    /// pasted on them: they are already soft, and they just bounce off.
     /// </summary>
     public class HardnessReactor : ReactorBase
     {
         [Header("Thresholds (GDD 3.2)")]
-        [SerializeField] private float fragileThreshold = 2f;
+        [Tooltip("Up to this hardness things are fragile: pasted on an object it makes it shatter, and nothing this soft can shatter anything else.")]
+        [SerializeField] private float fragileThreshold = 3f;
         [SerializeField] private float rigidThreshold = 8f;
 
         [Header("Fragile objects")]
@@ -41,6 +47,18 @@ namespace PhysicsThief.Properties.Reactors
         /// <summary>For other systems: based on the CURRENT hardness (base or pasted).</summary>
         public bool IsFragile => physObj.GetValue(AttributeType.Hardness) <= fragileThreshold;
         public bool IsRigid => physObj.GetValue(AttributeType.Hardness) >= rigidThreshold;
+
+        /// <summary>True when a blow would shatter it now: brittle glass or ice, or a hard thing made fragile by a paste.</summary>
+        private bool CanShatter
+        {
+            get
+            {
+                if (!IsFragile) return false;
+                MaterialTag material = physObj.GetMaterial();
+                if (material == MaterialTag.Glass || material == MaterialTag.Ice) return true;
+                return physObj.GetBaseValue(AttributeType.Hardness) > fragileThreshold;   // soft by nature: it bounces
+            }
+        }
 
         /// <summary>For audio and particle effects.</summary>
         public event Action<HardnessState> OnHardnessStateChanged;
@@ -89,8 +107,14 @@ namespace PhysicsThief.Properties.Reactors
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (State != HardnessState.Fragile) return;
+            if (!CanShatter) return;
             if (GetComponent<IDamageable>() != null) return;   // enemies are not shattered: they take damage (DamageRules)
+
+            // Launched with a pasted velocity it shatters against anything. Otherwise something has to hit it, and a feather
+            // or a ball of paper is too soft to break anything.
+            PhysicalObject other = collision.collider.GetComponentInParent<PhysicalObject>();
+            bool hitBySoftThing = other != null && other.GetValue(AttributeType.Hardness) <= fragileThreshold;
+            if (hitBySoftThing && !physObj.HasOverride(AttributeType.Velocity)) return;
 
             if (collision.relativeVelocity.magnitude >= shatterImpactSpeed)
             {
