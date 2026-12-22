@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using PhysicsThief.Core;
+using PhysicsThief.UI;
 
 namespace PhysicsThief.Tutorial
 {
@@ -418,7 +419,7 @@ namespace PhysicsThief.Tutorial
             var rect = (RectTransform)box.transform;
             rect.SetParent(parent, false);
             var image = box.GetComponent<Image>();
-            image.sprite = RoundedSprite();
+            image.sprite = UIShapes.Rounded();
             image.type = Image.Type.Sliced;
             image.pixelsPerUnitMultiplier = cornerScale;
             image.color = color;
@@ -426,43 +427,5 @@ namespace PhysicsThief.Tutorial
             return rect;
         }
 
-        private static Sprite roundedSprite;
-
-        /// <summary>
-        /// A white rounded square, 9-sliced: the same shape as HUD_SlotRounded, made here so the tutorial needs no asset
-        /// reference. pixelsPerUnitMultiplier on each Image sets the corner radius.
-        /// </summary>
-        private static Sprite RoundedSprite()
-        {
-            if (roundedSprite != null) return roundedSprite;
-
-            const int size = 64;
-            const int radius = 24;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
-                name = "TutorialRounded"
-            };
-            var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    // Distance from the inner rectangle: > radius is outside the rounded corner.
-                    float dx = Mathf.Max(radius - (x + 0.5f), (x + 0.5f) - (size - radius), 0f);
-                    float dy = Mathf.Max(radius - (y + 0.5f), (y + 0.5f) - (size - radius), 0f);
-                    float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
-                }
-            }
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-
-            roundedSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
-                SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
-            roundedSprite.name = "TutorialRounded";
-            return roundedSprite;
-        }
     }
 }
