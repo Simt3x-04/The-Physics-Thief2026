@@ -45,6 +45,3 @@ MonoBehaviour:
   spreadAngle: 15
   radialCount: 12
   radialSpawnRadius: 1
-  minReflectedSpeed: 10
-  minReflectedElasticity: 0.5
-  reflectedDamageMultiplier: 1.5

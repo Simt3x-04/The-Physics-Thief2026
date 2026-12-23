@@ -109,6 +109,11 @@ namespace PhysicsThief.Tests
             Assert.IsNotNull(start, "MainMenu has a Start button");
             start.onClick.Invoke();
 
+            // The "How to play" guide opens when the level is ready and freezes the game: close it.
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == LevelScene && GameManager.Instance != null
+                                         && GameManager.Instance.State != GameState.Loading, "level loaded");
+            GameManager.Instance.CloseTutorial();
+
             yield return WaitUntil(() => SceneManager.GetActiveScene().name == LevelScene
                                          && GameManager.Instance != null && GameManager.Instance.State == GameState.Playing,
                 "MainMenu Start loads " + LevelScene + " in the Playing state");

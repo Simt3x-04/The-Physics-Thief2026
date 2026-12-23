@@ -3,6 +3,7 @@ using System.Collections;
 using UnityEngine;
 using PhysicsThief.Core;
 using PhysicsThief.Enemies;
+using PhysicsThief.Tutorial;
 
 namespace PhysicsThief.Level
 {
@@ -41,6 +42,7 @@ namespace PhysicsThief.Level
         private Coroutine pending;
         private WaveSpawner running;
         private GameManager subscribedTo;
+        private bool started;   // false while the interactive tutorial holds the waves
 
         /// <summary>Index of the current step; equal to StepCount once everything has been cleared.</summary>
         public int CurrentStep { get; private set; }
@@ -50,11 +52,21 @@ namespace PhysicsThief.Level
         private void Start()
         {
             subscribedTo = GameManager.Instance;
-            if (subscribedTo != null)
-            {
-                subscribedTo.OnRetryRequested += HandleRetry;
-                subscribedTo.StartRunTimer();   // the run starts with the level, and ends when the boss is killed
-            }
+            if (subscribedTo != null) subscribedTo.OnRetryRequested += HandleRetry;
+            // Not through Schedule: BeginRun may finish inside StartCoroutine and schedule the first wave itself.
+            StartCoroutine(BeginRun());
+        }
+
+        /// <summary>
+        /// The real game starts when the interactive tutorial is over (its own wave cleared): the run timer starts (it
+        /// stops when the boss is killed) and the first wave comes after firstWaveDelay.
+        /// </summary>
+        private IEnumerator BeginRun()
+        {
+            while (InteractiveTutorial.IsRunning) yield return null;
+
+            started = true;
+            if (GameManager.Instance != null) GameManager.Instance.StartRunTimer();
             if (steps.Length > 0) Schedule(StartCurrentStep(firstWaveDelay));
         }
 
@@ -117,7 +129,7 @@ namespace PhysicsThief.Level
 
         private void HandleRetry()
         {
-            if (steps.Length == 0) return;
+            if (!started || steps.Length == 0) return;   // still in the tutorial: no wave to restart
             if (AllCleared)
             {
                 // Died in the short time between the last kill and the ending screen.

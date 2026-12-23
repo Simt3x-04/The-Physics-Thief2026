@@ -4,7 +4,12 @@ using System.Collections;
 
 namespace PhysicsThief.Enemies
 {
-    /// <summary>Boss that throws the grades '5' (phase one) and '4' (phase two) with its hands (MathExamThrowAnimator). Projectiles reflected with enough speed / elasticity damage it.</summary>
+    /// <summary>
+    /// Boss that throws the grades '5' (phase one) and '4' (phase two) with its hands
+    /// (MathExamThrowAnimator). A grade sent back by pasting a Velocity on it
+    /// hurts the exam, or any enemy it hits, like a thrown object: the faster, the more (see Projectile.ReflectedDamage;
+    /// the grades' own Mass and Hardness are set on their prefabs).
+    /// </summary>
     public class MathExamMiniBoss : BossBase
     {
         [SerializeField] private Transform firePoint;

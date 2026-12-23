@@ -43,6 +43,18 @@ namespace PhysicsThief.Level
         [Header("Level Elements")]
         [SerializeField] private List<Gate> gates = new List<Gate>();
 
+        [Header("Tutorial")]
+        [Tooltip("Enemy spawned as a still target in the fight stage of the interactive tutorial (the AngryCarrot).")]
+        [SerializeField] private Enemies.EnemyBase tutorialTargetPrefab;
+        [Tooltip("Wave fought in the last stage of the interactive tutorial (a few AngryCarrots).")]
+        [SerializeField] private WaveData tutorialWave;
+        [Tooltip("Spawner of the tutorial wave: its spawn points are used. Leave Start On Play unticked.")]
+        [SerializeField] private WaveSpawner tutorialWaveSpawner;
+
+        public Enemies.EnemyBase TutorialTargetPrefab => tutorialTargetPrefab;
+        public WaveData TutorialWave => tutorialWave;
+        public WaveSpawner TutorialWaveSpawner => tutorialWaveSpawner;
+
         // ─────────────────────────────────────────────────────────────────────
         /// <summary>Returns the active checkpoint, or the default spawn if none is set.</summary>
         public Transform CurrentSpawnPoint => currentCheckpoint != null ? currentCheckpoint : defaultSpawnPoint;

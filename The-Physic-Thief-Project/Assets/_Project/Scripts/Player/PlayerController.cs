@@ -82,6 +82,14 @@ namespace PhysicsThief.Player
         // False while the game is paused, the death screen is up, or a menu has focus (see SetInputEnabled).
         private bool inputEnabled = true;
 
+        // The mouse is ignored for a moment when the level starts or gameplay resumes: the movement made to press Play or
+        // close a menu (and the jump of the cursor when it gets locked) would otherwise turn the view to the ground.
+        private const float LookDelayAtStart = 0.5f;
+        private const float LookDelayAfterMenu = 0.1f;
+        private const float MaxLookDelayStep = 0.05f;   // a long loading frame must not use up the whole delay
+        private float lookDelay = LookDelayAtStart;
+        private bool gameplayStarted;
+
         private const float GroundStickVelocity = -2f;
         private const float CoyoteTime = 0.12f;
         private float coyoteTimer;
@@ -171,8 +179,12 @@ namespace PhysicsThief.Player
             // Vertical mouse movement rotates only the camera.
             // UISettings.MouseSensitivity is the multiplier chosen in the Options panel (1.0 = the default feel).
             float sensitivity = mouseSensitivity * UISettings.MouseSensitivity;
-            float mouseX = lookLocked ? 0f : Input.GetAxis("Mouse X") * sensitivity;
-            float mouseY = lookLocked ? 0f : Input.GetAxis("Mouse Y") * sensitivity;
+            bool ignoreMouse = lookLocked || lookDelay > 0f;
+            if (lookDelay > 0f) lookDelay -= Mathf.Min(Time.unscaledDeltaTime, MaxLookDelayStep);
+            else gameplayStarted = true;
+
+            float mouseX = ignoreMouse ? 0f : Input.GetAxis("Mouse X") * sensitivity;
+            float mouseY = ignoreMouse ? 0f : Input.GetAxis("Mouse Y") * sensitivity;
 
             verticalRotation -= mouseY;
             verticalRotation = Mathf.Clamp(verticalRotation, -maxLookUp, maxLookDown);
@@ -431,6 +443,7 @@ namespace PhysicsThief.Player
         /// </summary>
         public void SetInputEnabled(bool acceptInput)
         {
+            if (acceptInput && !inputEnabled) lookDelay = gameplayStarted ? LookDelayAfterMenu : LookDelayAtStart;
             inputEnabled = acceptInput;
         }
 
