@@ -42,10 +42,8 @@ namespace PhysicsThief.Enemies
         [Tooltip("Speed (m/s) while following. Gino walks at 7: he can still get away.")]
         [SerializeField] private float followSpeed = 2.5f;
 
-        [Header("ReflectedProj")]
-        [SerializeField] float minReflectedSpeed = 10f;
-        [SerializeField] float minReflectedElasticity = 0.5f;
-        [SerializeField] float reflectedDamageMultiplier = 1.5f;
+        // Grades sent back by the player hurt like thrown objects (Projectile.ReflectedDamage): their Mass and Hardness
+        // are on the PhysicalObject of the grade prefabs, not here.
 
        public float GradeFiveDamage => gradeFiveDamage;
         public float GradeFourDamage => gradeFourDamage;
@@ -58,9 +56,6 @@ namespace PhysicsThief.Enemies
         public float FollowDistance => followDistance;
         public float FollowSpeed => followSpeed;
         public float RadialSpawnRadius => radialSpawnRadius;
-        public float MinReflectedSpeed => minReflectedSpeed;
-        public float MinReflectedElasticity => minReflectedElasticity;
-        public float ReflectedDamageMultiplier => reflectedDamageMultiplier;
 
         public Projectile GradePrefab(int grade) => grade == 4 ? gradeFourPrefab : gradeFivePrefab;
         public float GradeDamage(int grade) => grade == 4 ? gradeFourDamage : gradeFiveDamage;
@@ -81,9 +76,6 @@ namespace PhysicsThief.Enemies
             followDistance = Mathf.Max(0f, followDistance);
             followSpeed = Mathf.Max(0f, followSpeed);
             radialSpawnRadius = Mathf.Max(0f, radialSpawnRadius);
-            minReflectedSpeed = Mathf.Max(0f, minReflectedSpeed);
-            minReflectedElasticity = Mathf.Max(0f, minReflectedElasticity);
-            reflectedDamageMultiplier = Mathf.Max(0f, reflectedDamageMultiplier);
         }
     }
 }

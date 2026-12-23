@@ -72,6 +72,9 @@ namespace PhysicsThief.UI
             SetFadeAlpha(0f);
             SetFadeRaycast(false);  // don't intercept clicks until the ending is active
 
+            // No illustration assigned yet: hide the slot instead of showing an empty white box.
+            if (bedroomImage != null) bedroomImage.enabled = bedroomImage.sprite != null;
+
             // The prefab leaves the field empty: find the label by name
             if (thanksLabel == null) thanksLabel = FindLabel("ThanksLabel");
             if (timeLabel == null) CreateTimeLabel();
@@ -155,6 +158,11 @@ namespace PhysicsThief.UI
             yield return null; // one frame so Unity can show the black before we reveal
 
             // Play alarm sfx (unscaled – audioSource plays regardless of timeScale).
+            if (audioSource == null && alarmClip != null)
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+                audioSource.playOnAwake = false;
+            }
             if (audioSource != null && alarmClip != null)
             {
                 audioSource.clip = alarmClip;
