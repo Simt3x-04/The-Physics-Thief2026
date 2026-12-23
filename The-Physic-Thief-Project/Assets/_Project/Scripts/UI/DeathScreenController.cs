@@ -24,13 +24,9 @@ namespace PhysicsThief.UI
     ///   LevelManager once the player is spawned.
     ///
     /// Retry integration:
-    ///   - Calls GameManager.RetryFromCheckpoint() → fires OnRetryRequested.
-    ///   - LevelManager must subscribe to OnRetryRequested and call
-    ///     RespawnPlayer() → player.Respawn(checkpoint.position) + playerHealth.ResetHealth().
-    ///   - If LevelManager.RespawnPlayer() is still a stub, retry WILL call the chain
-    ///     but visually nothing moves; the death screen disappears and gameplay state is
-    ///     restored so the player can at least see the stub is reached.
-    ///   - NEVER falls back to whole-scene reload (that would lose unlocked attributes).
+    ///   - Calls GameManager.Retry(). By default it loads the level again: everything starts from scratch.
+    ///   - With GameManager.RestartLevelOnRetry off it fires OnRetryRequested instead (back to the checkpoint):
+    ///     LevelManager.RespawnPlayer() → player.Respawn(checkpoint.position) + playerHealth.ResetHealth().
     ///
     /// FADE: uses unscaled time (Coroutine with WaitForSecondsRealtime / Time.unscaledDeltaTime).
     /// </summary>
@@ -148,8 +144,20 @@ namespace PhysicsThief.UI
         {
             if (GameManager.Instance == null) return;
 
-            // Fade out first, then trigger retry.
             if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
+            _fadeRoutine = null;
+
+            if (GameManager.Instance.RestartLevelOnRetry)
+            {
+                // The screen stays up while the level loads, with the loading bar under this button.
+                retryButton.interactable = false;
+                mainMenuButton.interactable = false;
+                LoadingScreen.PlaceNextUnder((RectTransform)retryButton.transform);
+                GameManager.Instance.Retry();
+                return;
+            }
+
+            // Fade out first, then trigger retry.
             _fadeRoutine = StartCoroutine(FadeOutAndRetry());
         }
 
@@ -167,9 +175,9 @@ namespace PhysicsThief.UI
             SetFadeAlpha(0f);
             SetFadeRaycast(false);  // no longer blocking gameplay
 
-            // RetryFromCheckpoint → sets state to Playing → fires OnRetryRequested
+            // Retry → sets state to Playing → fires OnRetryRequested
             // → LevelManager.RespawnPlayer() → player.Respawn() + playerHealth.ResetHealth()
-            GameManager.Instance.RetryFromCheckpoint();
+            GameManager.Instance.Retry();
             _fadeRoutine = null;
         }
 
