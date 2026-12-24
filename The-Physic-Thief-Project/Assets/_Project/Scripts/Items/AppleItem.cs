@@ -33,6 +33,9 @@ namespace PhysicsThief.Items
         public float HealAmount => healAmount;
         public bool IsAvailable => !consumed;
 
+        /// <summary>The apple meshes, copied by the eating animation (FirstPersonHandsAction).</summary>
+        public Transform Visual => visual != null ? visual : transform;
+
         /// <summary>The tree this apple hangs on (null for a loose apple).</summary>
         public AppleTree Tree
         {
