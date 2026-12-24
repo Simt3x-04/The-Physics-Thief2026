@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 2619949325348908309}
   - component: {fileID: 3755430712901497385}
   - component: {fileID: 5647834976887826779}
+  - component: {fileID: 4481920375512906617}
   m_Layer: 0
   m_Name: SpearBeetlePrefab
   m_TagString: Untagged
@@ -135,6 +136,8 @@ MonoBehaviour:
   detourTime: 1.2
   detourProbeDistance: 2
   armorSwap: {fileID: 3504091202641589640}
+  ramExtraReach: 0.3
+  ramAngle: 100
 --- !u!54 &6384836297579708525
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -260,6 +263,31 @@ MonoBehaviour:
   midColor: {r: 0.98, g: 0.8, b: 0.2, a: 1}
   highColor: {r: 0.3, g: 0.85, b: 0.4, a: 1}
   barSpeed: 8
+--- !u!114 &4481920375512906617
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7296909482142685973}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d8af903e90a414eadb5c68be02cc3c6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Enemies.SpearBeetleAnimator
+  visual: {fileID: 9000910340724003291}
+  stepsPerSecond: 4.4
+  swayAngle: 8
+  swayTurn: 4
+  walkLean: 3
+  windupTime: 0.5
+  strikeTime: 0.13
+  recoverTime: 0.55
+  windupLean: -17
+  strikeLean: 36
+  windupBack: 0.45
+  lunge: 0.35
+  playerRadius: 0.42
 --- !u!1001 &5016565137329080820
 PrefabInstance:
   m_ObjectHideFlags: 0

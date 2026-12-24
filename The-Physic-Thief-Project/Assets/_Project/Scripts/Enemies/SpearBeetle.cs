@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace PhysicsThief.Enemies
 {
-    /// <summary>Beetle with a spear that patrols the corridors (melee).
+    /// <summary>Beetle with a spear that patrols the corridors (melee). It rams the player with its horns
+    /// (SpearBeetleAnimator): the damage comes when the horns hit, so the player can get away in time.
     /// It starts armored: the armor breaks only when a magnetism is pasted on it or when its health drops below
     /// ArmorBreakHealthPercentage (50%). The ScarabeoArmorSwap child shows the armor flying off.</summary>
     public class SpearBeetle : EnemyBase
@@ -13,6 +14,13 @@ namespace PhysicsThief.Enemies
         [Tooltip("Armored / armorless model (child Scarabeo_Boss prefab). Found among the children if left empty.")]
         [SerializeField] private ScarabeoArmorSwap armorSwap;
 
+        [Header("Ram")]
+        [Tooltip("When the horns arrive, the player is hit up to this far beyond the attack range.")]
+        [SerializeField] private float ramExtraReach = 0.3f;
+        [Tooltip("When the horns arrive, the player is hit only inside this angle in front of the beetle (total degrees).")]
+        [SerializeField] private float ramAngle = 100f;
+
+        private SpearBeetleAnimator ramAnimator;
         private SpearBeetleData spearBeetleData;
         private IDamageable targetDamageable;
         private bool isArmorShattered;
@@ -27,6 +35,7 @@ namespace PhysicsThief.Enemies
                 enabled = false;
             }
             if(armorSwap == null) armorSwap = GetComponentInChildren<ScarabeoArmorSwap>(true);
+            ramAnimator = GetComponent<SpearBeetleAnimator>();
         }
 
         // The health check listens to the HealthComponent, so every kind of damage counts (hits, fire, poison, debug keys),
@@ -50,6 +59,7 @@ namespace PhysicsThief.Enemies
         }
 
         public override IEnemyState CreateIdleState() => new RoamState();
+        public override IEnemyState CreateCombatState() => new SpearBeetleCombatState(ramAnimator);
 
         public override void TakeDamage(float damage)
         {
@@ -61,6 +71,20 @@ namespace PhysicsThief.Enemies
         public override void Attack(){
           if(target == null || DistanceToTarget() > data.AttackRange) return;
 
+          if(ramAnimator != null && ramAnimator.IsReady) ramAnimator.Ram(RamHit);
+          else DamageTarget();   // no model to animate: hit at once
+        }
+
+        // Called by the animation when the horns arrive.
+        private void RamHit(){
+          if(IsDead || IsFrozen || target == null || DistanceToTarget() > data.AttackRange + ramExtraReach) return;
+          Vector3 toTarget = target.position - transform.position;
+          toTarget.y = 0f;
+          if(Vector3.Angle(transform.forward, toTarget) > ramAngle * 0.5f) return;
+          DamageTarget();
+        }
+
+        private void DamageTarget(){
           if(targetDamageable == null) targetDamageable = target.GetComponentInParent<IDamageable>();
           targetDamageable?.TakeDamage(data.AttackDamage);
         }
