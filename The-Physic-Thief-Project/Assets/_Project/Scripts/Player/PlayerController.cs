@@ -117,6 +117,9 @@ namespace PhysicsThief.Player
         public bool IsSliding => isSliding;
         public bool IsCrouching => isCrouching;
 
+        /// <summary>Fired when an apple has really been eaten. FirstPersonHandsAction plays the eating animation from it.</summary>
+        public event System.Action<AppleItem> OnAppleEaten;
+
         void Start()
         {
             controller = GetComponent<CharacterController>();
@@ -408,6 +411,7 @@ namespace PhysicsThief.Player
             float before = healthComp.CurrentHP;
             healthComp.Heal(apple.HealAmount);   // fires OnHealthChanged: the HUD health bar updates from that event
             healedAmount = healthComp.CurrentHP - before;
+            OnAppleEaten?.Invoke(apple);
             return result;
         }
 
