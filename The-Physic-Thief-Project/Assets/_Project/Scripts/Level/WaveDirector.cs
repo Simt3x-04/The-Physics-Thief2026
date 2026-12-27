@@ -28,8 +28,9 @@ namespace PhysicsThief.Level
             public WaveSpawner spawner;
             public WaveData wave;
 
-            [Header("Before this wave (ignored for the first step)")]
-            [Tooltip("Quiet time after the previous wave, in seconds. 0 = the normal pause between waves.")]
+            [Header("Before this wave")]
+            [Tooltip("Quiet time after the previous wave (after the tutorial for the first step), in seconds. " +
+                     "0 = the normal pause between waves.")]
             [Min(0f)] public float gracePeriod;
             [Tooltip("The grace period ends as soon as every slot upgrade of the scene has been collected.")]
             public bool endGraceWhenUpgradesCollected = true;
@@ -41,7 +42,8 @@ namespace PhysicsThief.Level
 
         [Header("Timing (seconds)")]
         [SerializeField, Min(0f)] private float firstWaveDelay = 3f;
-        [SerializeField, Min(0f)] private float pauseBetweenWaves = 5f;
+        [Tooltip("Pause before a step without a grace period (the boss).")]
+        [SerializeField, Min(0f)] private float pauseBetweenWaves = 10f;
         [Tooltip("Breathing space after 'Snooze and retry' before the current wave starts again.")]
         [SerializeField, Min(0f)] private float retryDelay = 3f;
 
@@ -92,7 +94,7 @@ namespace PhysicsThief.Level
 
         /// <summary>
         /// The real game starts when the interactive tutorial is over (its own wave cleared): the run timer starts (it
-        /// stops when the boss is killed) and the first wave comes after firstWaveDelay.
+        /// stops when the boss is killed) and the first wave comes after its grace period, or firstWaveDelay if it has none.
         /// </summary>
         private IEnumerator BeginRun()
         {
@@ -100,7 +102,7 @@ namespace PhysicsThief.Level
 
             started = true;
             if (GameManager.Instance != null) GameManager.Instance.StartRunTimer();
-            if (steps.Length > 0) Schedule(StartCurrentStep(firstWaveDelay));
+            if (steps.Length > 0) Schedule(BreakThenStartStep(firstWaveDelay));
         }
 
         private void OnDestroy()
@@ -123,7 +125,7 @@ namespace PhysicsThief.Level
         }
 
         /// <summary>The time between two waves: grace period (or the normal pause), warning, then the wave.</summary>
-        private IEnumerator BreakThenStartStep()
+        private IEnumerator BreakThenStartStep(float normalPause)
         {
             Step next = steps[CurrentStep];
             if (next.gracePeriod > 0f)
@@ -136,7 +138,7 @@ namespace PhysicsThief.Level
                 }
                 GraceTimeLeft = 0f;
             }
-            else yield return new WaitForSeconds(pauseBetweenWaves);
+            else yield return new WaitForSeconds(normalPause);
 
             WarningTimeLeft = next.warningTime;
             while (WarningTimeLeft > 0f)
@@ -179,7 +181,7 @@ namespace PhysicsThief.Level
         {
             Detach();
             CurrentStep++;
-            if (!AllCleared) Schedule(BreakThenStartStep());
+            if (!AllCleared) Schedule(BreakThenStartStep(pauseBetweenWaves));
             else
             {
                 // Last step = the boss is dead: stop the clock now, not after the ending delay
