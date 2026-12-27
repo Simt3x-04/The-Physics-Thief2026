@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using PhysicsThief.Core;
 using PhysicsThief.Enemies;
 
@@ -81,6 +82,14 @@ namespace PhysicsThief.Level
         {
             // Safety net: enemies destroyed without dying (fell out of the map, despawned) still count as gone
             if (!IsRunning) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Debug: K kills the enemies on the field, boss included (more may still be waiting to spawn)
+            if (Keyboard.current != null && Keyboard.current.kKey.wasPressedThisFrame && Time.timeScale > 0f)
+            {
+                DebugKillAllAlive();
+                return;
+            }
+#endif
             if (alive.RemoveAll(e => e == null) > 0) CheckCompleted();
 
             rescueTimer += Time.deltaTime;
@@ -204,7 +213,7 @@ namespace PhysicsThief.Level
         /// DEBUG: kills every alive enemy of the wave through its HealthComponent (ignores armor/damage reduction),
         /// so the normal death flow runs: Died -> EnemyKilled -> WaveCompleted. The bodies are then removed,
         /// because Die() does not stop the AI yet. Enemies still waiting to spawn will spawn normally.
-        /// Also available in the Inspector: right-click the WaveSpawner component > Kill All Alive Enemies.
+        /// Press K in play mode (editor and development builds only). Also available in the Inspector: right-click the WaveSpawner component > Kill All Alive Enemies.
         /// </summary>
         [ContextMenu("Kill All Alive Enemies")]
         public void DebugKillAllAlive()

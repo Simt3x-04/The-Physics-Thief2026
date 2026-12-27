@@ -254,7 +254,7 @@ namespace PhysicsThief.Tutorial
 
         // ── Font ─────────────────────────────────────────────────────────────
         /// <summary>The HUD / menu font (BBH Bogle): from the GameManager, otherwise borrowed from a HUD label.</summary>
-        private static TMP_FontAsset FindFont()
+        internal static TMP_FontAsset FindFont()
         {
             GameManager gm = GameManager.Instance;
             if (gm != null && gm.TutorialFont != null) return gm.TutorialFont;
