@@ -212,7 +212,7 @@ namespace PhysicsThief.EditorTools
             var steps = so.FindProperty("steps");
             steps.arraySize = 3;
             SetStep(steps.GetArrayElementAtIndex(0), waveSpawner, first);
-            SetStep(steps.GetArrayElementAtIndex(1), waveSpawner, second, gracePeriod: 180f, warningTime: 10f);
+            SetStep(steps.GetArrayElementAtIndex(1), waveSpawner, second, gracePeriod: 90f, warningTime: 10f);
             SetStep(steps.GetArrayElementAtIndex(2), bossSpawner, boss);
             so.ApplyModifiedPropertiesWithoutUndo();
 
