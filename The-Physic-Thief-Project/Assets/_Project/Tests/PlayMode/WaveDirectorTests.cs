@@ -79,6 +79,21 @@ public class WaveDirectorTests
     }
 
     [UnityTest]
+    public IEnumerator Grace_IsSkipped_WhenEveryUpgradeWasAlreadyCollected()
+    {
+        List<SlotUpgradeItem> items = CreateUpgrades(3);
+        CreateLevel(gracePeriod: 100f, warningTime: 10f);
+        yield return Until(() => spawner.IsRunning && !spawner.IsSpawning);
+        foreach (SlotUpgradeItem item in items) Collect(item);   // during the first wave
+        yield return ClearFirstWave();
+        yield return null;
+
+        Assert.AreEqual(0f, director.GraceTimeLeft);
+        Assert.Greater(director.WarningTimeLeft, 9f, "only the countdown is left between the two waves");
+        Assert.IsFalse(spawner.IsRunning);
+    }
+
+    [UnityTest]
     public IEnumerator Grace_WithoutUpgradesInTheScene_IsNotSkipped()
     {
         CreateLevel(gracePeriod: 100f, warningTime: 1f);
@@ -87,6 +102,19 @@ public class WaveDirectorTests
 
         Assert.Greater(director.GraceTimeLeft, 0f);
         StringAssert.StartsWith("NEXT WAVE IN 1:", warning.Text);
+    }
+
+    [UnityTest]
+    public IEnumerator FirstWave_WaitsForItsOwnGracePeriod()
+    {
+        CreateLevel(gracePeriod: 0f, warningTime: 0f, firstGracePeriod: 0.6f);
+        yield return Until(() => director.GraceTimeLeft > 0f);
+        yield return null;
+        Assert.IsFalse(spawner.IsRunning);
+        Assert.AreEqual("NEXT WAVE IN 0:01", warning.Text);
+
+        yield return Until(() => spawner.IsRunning);
+        Assert.AreSame(first, spawner.CurrentWave);
     }
 
 #if UNITY_EDITOR
@@ -141,7 +169,7 @@ public class WaveDirectorTests
         return items;
     }
 
-    private void CreateLevel(float gracePeriod, float warningTime)
+    private void CreateLevel(float gracePeriod, float warningTime, float firstGracePeriod = 0f)
     {
         GameObject enemy = Create("EnemyPrefab");
         enemy.SetActive(false);
@@ -171,7 +199,7 @@ public class WaveDirectorTests
         SetField(director, "endGameAfterLastWave", false);
         SetField(director, "steps", new[]
         {
-            new WaveDirector.Step { spawner = spawner, wave = first },
+            new WaveDirector.Step { spawner = spawner, wave = first, gracePeriod = firstGracePeriod },
             new WaveDirector.Step { spawner = spawner, wave = second, gracePeriod = gracePeriod, warningTime = warningTime }
         });
         root.SetActive(true);
