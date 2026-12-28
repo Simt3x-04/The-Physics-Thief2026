@@ -57,6 +57,7 @@ namespace PhysicsThief.Level
         private WaveSpawner running;
         private GameManager subscribedTo;
         private bool started;   // false while the interactive tutorial holds the waves
+        private bool hornSounded;   // every wave has one horn: with the countdown, or at its start if it has none
 
         /// <summary>Index of the current step; equal to StepCount once everything has been cleared.</summary>
         public int CurrentStep { get; private set; }
@@ -142,7 +143,7 @@ namespace PhysicsThief.Level
             else yield return new WaitForSeconds(normalPause);
 
             WarningTimeLeft = next.warningTime;
-            if (WarningTimeLeft > 0f) AudioManager.Play(SfxKeys.WaveWarning);
+            if (WarningTimeLeft > 0f) SoundHorn();
             while (WarningTimeLeft > 0f)
             {
                 yield return null;
@@ -172,6 +173,14 @@ namespace PhysicsThief.Level
             running.WaveCompleted += HandleWaveCompleted;
             running.EnemySpawned += HandleEnemySpawned;
             if (!running.StartWave(step.wave)) Detach();
+            else if (!hornSounded) SoundHorn();
+            hornSounded = false;   // ready for the next wave, or for this one again after a retry
+        }
+
+        private void SoundHorn()
+        {
+            hornSounded = true;
+            AudioManager.Play(SfxKeys.WaveWarning);
         }
 
         private void HandleEnemySpawned(EnemyBase enemy)

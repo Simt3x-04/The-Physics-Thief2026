@@ -3,18 +3,18 @@ using PhysicsThief.Core;
 using PhysicsThief.Items;
 using PhysicsThief.Player;
 using PhysicsThief.Properties;
+using PhysicsThief.UI;
 
 namespace PhysicsThief.Audio
 {
     /// <summary>
-    /// The sounds of Gino: footsteps, jump, slide, damage, death, eating, copy and paste.
+    /// The sounds of Gino: footsteps, jump, slide, damage, death, eating and healing, copy, paste and discard.
     /// It only listens to the events and the state of the other player scripts, which know nothing about it.
     /// The AudioManager adds it to the player of every scene.
     /// </summary>
     public class PlayerAudio : MonoBehaviour
     {
-        private const float StepDistance = 2.4f;        // meters walked between two footsteps
-        private const float CrouchStepDistance = 1.6f;
+        private const float MinStepInterval = 0.12f;    // shorter than a step at full speed (0.17 s)
         private const float MinWalkSpeed = 0.5f;
         private const float MinJumpSpeed = 4f;          // upward speed that only a jump reaches
 
@@ -27,10 +27,14 @@ namespace PhysicsThief.Audio
         private CharacterController body;
         private HealthComponent health;
         private PlayerScanner scanner;
+        private FirstPersonHandsAction hands;
+        private PlayerBodyAnimator legs;
 
         private float lastHP;
         private float lastHurtTime = -10f;
-        private float walked;
+        private float lastStepTime = -10f;
+        private int lastFoot;
+        private bool wasWalking;
         private bool wasRising;
         private bool wasSliding;
 
@@ -41,6 +45,7 @@ namespace PhysicsThief.Audio
             body = GetComponent<CharacterController>();
             health = GetComponent<HealthComponent>();
             scanner = FindFirstObjectByType<PlayerScanner>();
+            hands = FindFirstObjectByType<FirstPersonHandsAction>();
 
             player.OnAppleEaten += HandleAppleEaten;
             if (health != null)
@@ -53,7 +58,9 @@ namespace PhysicsThief.Audio
             {
                 scanner.OnPropertyCopied += HandleCopied;
                 scanner.OnPropertyPasted += HandlePasted;
+                scanner.OnPropertyTrashed += HandleTrashed;
             }
+            if (hands != null) hands.OnActionFinished += HandleHandsFinished;
         }
 
         private void OnDestroy()
@@ -68,7 +75,9 @@ namespace PhysicsThief.Audio
             {
                 scanner.OnPropertyCopied -= HandleCopied;
                 scanner.OnPropertyPasted -= HandlePasted;
+                scanner.OnPropertyTrashed -= HandleTrashed;
             }
+            if (hands != null) hands.OnActionFinished -= HandleHandsFinished;
         }
 
         // LateUpdate: the PlayerController has already moved the body in this frame.
@@ -86,17 +95,23 @@ namespace PhysicsThief.Audio
             wasSliding = player.IsSliding;
 
             velocity.y = 0f;
-            float speed = velocity.magnitude;
-            if (!body.isGrounded || player.IsSliding) return;
-            if (speed < MinWalkSpeed)
-            {
-                walked = 0f;
-                return;
-            }
+            UpdateFootsteps(velocity.magnitude);
+        }
 
-            walked += speed * Time.deltaTime;
-            if (walked < (player.IsCrouching ? CrouchStepDistance : StepDistance)) return;
-            walked = 0f;
+        /// <summary>A step as soon as Gino starts moving (or lands), then one each time a foot touches the ground.</summary>
+        private void UpdateFootsteps(float speed)
+        {
+            if (legs == null) legs = GetComponent<PlayerBodyAnimator>();   // added by PlayerController.Start
+            int foot = legs != null && legs.StepPhase >= 0.5f ? 1 : 0;   // the left foot lands at 0, the right one at 0.5
+            bool footLands = foot != lastFoot;
+            lastFoot = foot;
+
+            bool walking = body.isGrounded && !player.IsSliding && speed >= MinWalkSpeed;
+            bool starting = walking && !wasWalking;
+            wasWalking = walking;
+
+            if (!walking || !(starting || footLands) || Time.time < lastStepTime + MinStepInterval) return;
+            lastStepTime = Time.time;
             AudioManager.Play(SfxKeys.Footstep);
         }
 
@@ -115,9 +130,22 @@ namespace PhysicsThief.Audio
         private void HandleDied() => AudioManager.Play(SfxKeys.PlayerDeath);
         private void HandleAppleEaten(AppleItem apple) => AudioManager.Play(SfxKeys.Eat);
         private void HandlePasted() => AudioManager.Play(SfxKeys.Paste);
+        private void HandleTrashed() => AudioManager.Play(SfxKeys.Trash);
 
+        private void HandleHandsFinished(FirstPersonHandsAction.ActionType action, int attribute)
+        {
+            if (action == FirstPersonHandsAction.ActionType.Eat) AudioManager.Play(SfxKeys.Heal);
+        }
+
+        /// <summary>Like its icon, the temperature has three sounds: freezing, burning hot, and the normal one in between.</summary>
         private void HandleCopied(AttributeType type)
         {
+            if (type == AttributeType.Temperature && scanner.CurrentTarget != null)
+            {
+                float degrees = scanner.CurrentTarget.GetValue(type);
+                if (degrees <= PropertyIcons.ColdMax) { AudioManager.Play(SfxKeys.CopyCold); return; }
+                if (degrees >= PropertyIcons.HotMin) { AudioManager.Play(SfxKeys.CopyHot); return; }
+            }
             if (AudioManager.Instance != null) AudioManager.Instance.PlayPropertySFX(type, PropertyAudioEvent.Scan);
         }
     }

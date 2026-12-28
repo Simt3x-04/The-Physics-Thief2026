@@ -190,7 +190,7 @@ namespace PhysicsThief.Audio
         {
             if (audioLibrary.TryGetPropertySound(type, out PropertySoundEntry entry) && entry.ClipFor(audioEvent) != null)
             {
-                PlayClip(entry.ClipFor(audioEvent), 1f, 1f, position);
+                PlayClip(entry.ClipFor(audioEvent), entry.Volume, 1f, position);
                 return;
             }
 

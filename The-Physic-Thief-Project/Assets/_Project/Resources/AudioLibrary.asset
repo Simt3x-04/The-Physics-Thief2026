@@ -14,75 +14,151 @@ MonoBehaviour:
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Audio.AudioLibrarySO
   sfxClips:
   - key: ui_click
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: e819245691e64eae8ab71b871516617e, type: 3}
     pitchRange: {x: 1, y: 1}
     volume: 0.7
   - key: copy
-    clips: []
-    pitchRange: {x: 0.97, y: 1.03}
-    volume: 1
+    clips:
+    - {fileID: 8300000, guid: 347c4012157d4744a98e2f048065d891, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.7
+  - key: copy_cold
+    clips:
+    - {fileID: 8300000, guid: 01feea51047f4fd094e836d728342baf, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.8
+  - key: copy_hot
+    clips:
+    - {fileID: 8300000, guid: fcb0fb38cd0440ccaf3dd41cc68d11b8, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.5
   - key: paste
-    clips: []
-    pitchRange: {x: 0.97, y: 1.03}
-    volume: 1
+    clips:
+    - {fileID: 8300000, guid: 79ed1cc130e848bfa6e51e1d2f9e4198, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.8
+  - key: trash
+    clips:
+    - {fileID: 8300000, guid: 42a9397ec27d4289bb082ae0b164f376, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.6
   - key: expire
     clips: []
     pitchRange: {x: 1, y: 1}
     volume: 1
   - key: tick
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 7530ab221cad4cff894c1dd97c1eb2b1, type: 3}
     pitchRange: {x: 1, y: 1}
-    volume: 0.6
+    volume: 0.8
   - key: player_hurt
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: d49a749c249a48869557ad8fd507b467, type: 3}
+    - {fileID: 8300000, guid: 7f5d26ff8ad648deb73d234da29b9af9, type: 3}
+    - {fileID: 8300000, guid: 08669d01156142998c24e24825353097, type: 3}
     pitchRange: {x: 0.95, y: 1.05}
-    volume: 1
+    volume: 0.8
   - key: player_death
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 2bdedac0906c4f6e81b08bfc42460bc6, type: 3}
     pitchRange: {x: 1, y: 1}
-    volume: 1
+    volume: 0.9
   - key: footstep
-    clips: []
-    pitchRange: {x: 0.92, y: 1.08}
-    volume: 0.4
+    clips:
+    - {fileID: 8300000, guid: 59e42e54d0844e9e9ee00f187f8bf546, type: 3}
+    - {fileID: 8300000, guid: 57a83c355ff345c6984e78e87527d615, type: 3}
+    - {fileID: 8300000, guid: d660932a40234a1e9f0f2ef4923bbb81, type: 3}
+    - {fileID: 8300000, guid: fa9e73ae945b43ca83f694ceebe8d5ba, type: 3}
+    - {fileID: 8300000, guid: cd5999fc872a49b28cd3dc7771f3f91c, type: 3}
+    - {fileID: 8300000, guid: 4a0df20e17144b43a4362841199dd70f, type: 3}
+    pitchRange: {x: 0.93, y: 1.07}
+    volume: 0.28
   - key: jump
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 2cdd0d617e774a868d76ca99165dd8f9, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.3
+  - key: slide
+    clips:
+    - {fileID: 8300000, guid: d28c80dfa08946e9b1b5c2889f9eb397, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.35
+  - key: eat
+    clips:
+    - {fileID: 8300000, guid: 9139861c11d84d6ab4c758c51f44d2c5, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.5
+  - key: heal
+    clips:
+    - {fileID: 8300000, guid: 4fbd23150c64412485dcd777ab4e06ac, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.5
+  - key: power_up
+    clips:
+    - {fileID: 8300000, guid: 749bef7993ee48889cc4af370e2de516, type: 3}
     pitchRange: {x: 1, y: 1}
     volume: 0.7
-  - key: slide
-    clips: []
-    pitchRange: {x: 1, y: 1}
-    volume: 1
-  - key: eat
-    clips: []
-    pitchRange: {x: 1, y: 1}
-    volume: 1
-  - key: power_up
-    clips: []
-    pitchRange: {x: 1, y: 1}
-    volume: 1
   - key: enemy_hit
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 2b724321673e4bc4b399ff2a0e35fede, type: 3}
+    - {fileID: 8300000, guid: 95a5dad5869843829c51bc6324178eec, type: 3}
+    - {fileID: 8300000, guid: aaed3c3db76549dab15f5a870f0b6658, type: 3}
     pitchRange: {x: 0.92, y: 1.08}
-    volume: 1
+    volume: 0.9
   - key: enemy_death
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 977835562f0847bf9d3e41753aeaf56b, type: 3}
+    - {fileID: 8300000, guid: e1d8e830f07447dda73012a1643326f2, type: 3}
     pitchRange: {x: 1, y: 1}
-    volume: 1
+    volume: 0.9
   - key: gate
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: f1edb62bcf654deda00e582e29b674c9, type: 3}
     pitchRange: {x: 1, y: 1}
-    volume: 1
+    volume: 0.9
   - key: plate
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: cd283bb584294a1398b737db19490586, type: 3}
     pitchRange: {x: 1, y: 1}
-    volume: 1
+    volume: 0.9
   - key: wave_warning
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: eaffc08f4216494d9d07da1e9578508d, type: 3}
     pitchRange: {x: 1, y: 1}
-    volume: 1
+    volume: 0.6
   voiceLines: []
-  propertySounds: []
+  propertySounds:
+  - type: 0
+    scanClip: {fileID: 8300000, guid: 0cfeb6fe153247fdbf0481ac08545294, type: 3}
+    pasteClip: {fileID: 0}
+    expireClip: {fileID: 0}
+    reactionClip: {fileID: 0}
+    volume: 0.9
+  - type: 1
+    scanClip: {fileID: 8300000, guid: eec08c80b77c463cb9310126ece5f06e, type: 3}
+    pasteClip: {fileID: 0}
+    expireClip: {fileID: 0}
+    reactionClip: {fileID: 0}
+    volume: 0.75
+  - type: 2
+    scanClip: {fileID: 8300000, guid: 260ff1b2a1944619aa776db44a4d860c, type: 3}
+    pasteClip: {fileID: 0}
+    expireClip: {fileID: 0}
+    reactionClip: {fileID: 0}
+    volume: 0.8
+  - type: 3
+    scanClip: {fileID: 8300000, guid: 90b2cf7497254226b7bde56a4480bf9c, type: 3}
+    pasteClip: {fileID: 0}
+    expireClip: {fileID: 0}
+    reactionClip: {fileID: 0}
+    volume: 0.8
+  - type: 4
+    scanClip: {fileID: 8300000, guid: 865e3985be2d465b83c6088e1ec0ef64, type: 3}
+    pasteClip: {fileID: 0}
+    expireClip: {fileID: 0}
+    reactionClip: {fileID: 0}
+    volume: 0.7
   musicTracks:
   - track: 1
     clip: {fileID: 0}

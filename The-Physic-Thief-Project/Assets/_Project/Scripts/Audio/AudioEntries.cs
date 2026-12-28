@@ -14,7 +14,10 @@ namespace PhysicsThief.Audio
     {
         public const string Click = "ui_click";
         public const string Copy = "copy";
+        public const string CopyCold = "copy_cold";
+        public const string CopyHot = "copy_hot";
         public const string Paste = "paste";
+        public const string Trash = "trash";
         public const string Expire = "expire";
         public const string Tick = "tick";
         public const string PlayerHurt = "player_hurt";
@@ -23,6 +26,7 @@ namespace PhysicsThief.Audio
         public const string Jump = "jump";
         public const string Slide = "slide";
         public const string Eat = "eat";
+        public const string Heal = "heal";
         public const string PowerUp = "power_up";
         public const string EnemyHit = "enemy_hit";
         public const string EnemyDeath = "enemy_death";
@@ -67,6 +71,9 @@ namespace PhysicsThief.Audio
         public AudioClip expireClip;
         public AudioClip reactionClip;
         public AnimationCurve pitchCurve;
+        [Range(0f, 1f)] public float volume;
+
+        public float Volume => volume > 0f ? volume : 1f;
 
         public AudioClip ClipFor(PropertyAudioEvent audioEvent)
         {

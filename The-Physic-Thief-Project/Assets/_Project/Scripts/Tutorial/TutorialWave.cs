@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 using PhysicsThief.Core;
 using PhysicsThief.Enemies;
 using PhysicsThief.Level;
@@ -80,7 +81,7 @@ namespace PhysicsThief.Tutorial
             spawner.WaveCompleted += HandleWaveCompleted;
             subscribedTo = GameManager.Instance;
             if (subscribedTo != null) subscribedTo.OnRetryRequested += HandleRetry;
-            spawner.StartWave(wave);
+            StartWave();
         }
 
         private void HandleEnemyKilled(EnemyBase enemy) => Defeated++;
@@ -104,7 +105,12 @@ namespace PhysicsThief.Tutorial
         private void Restart()
         {
             restartAt = -1f;
-            if (!spawner.IsRunning) spawner.StartWave(wave);
+            if (!spawner.IsRunning) StartWave();
+        }
+
+        private void StartWave()
+        {
+            if (spawner.StartWave(wave)) AudioManager.Play(SfxKeys.WaveWarning);
         }
     }
 }
