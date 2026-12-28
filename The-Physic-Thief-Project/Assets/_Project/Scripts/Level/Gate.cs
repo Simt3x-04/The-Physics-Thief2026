@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 
 namespace PhysicsThief.Level
 {
@@ -45,7 +46,9 @@ namespace PhysicsThief.Level
 
         public void SetOpen(bool open)
         {
+            if (open == isOpen) return;
             isOpen = open;
+            AudioManager.PlayAt(SfxKeys.Gate, transform.position);
         }
     }
 }

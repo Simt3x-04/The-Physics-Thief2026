@@ -1,0 +1,101 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b8a972121523364783ca2888bbd7b74, type: 3}
+  m_Name: AudioLibrary
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Audio.AudioLibrarySO
+  sfxClips:
+  - key: ui_click
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 0.7
+  - key: copy
+    clips: []
+    pitchRange: {x: 0.97, y: 1.03}
+    volume: 1
+  - key: paste
+    clips: []
+    pitchRange: {x: 0.97, y: 1.03}
+    volume: 1
+  - key: expire
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: tick
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 0.6
+  - key: player_hurt
+    clips: []
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 1
+  - key: player_death
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: footstep
+    clips: []
+    pitchRange: {x: 0.92, y: 1.08}
+    volume: 0.4
+  - key: jump
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 0.7
+  - key: slide
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: eat
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: power_up
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: enemy_hit
+    clips: []
+    pitchRange: {x: 0.92, y: 1.08}
+    volume: 1
+  - key: enemy_death
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: gate
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: plate
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  - key: wave_warning
+    clips: []
+    pitchRange: {x: 1, y: 1}
+    volume: 1
+  voiceLines: []
+  propertySounds: []
+  musicTracks:
+  - track: 1
+    clip: {fileID: 0}
+    volume: 0.5
+    crossFadeDuration: 1.5
+    snapshot: {fileID: 0}
+  - track: 2
+    clip: {fileID: 0}
+    volume: 0.5
+    crossFadeDuration: 1.5
+    snapshot: {fileID: 0}
+  - track: 3
+    clip: {fileID: 0}
+    volume: 0.5
+    crossFadeDuration: 1.5
+    snapshot: {fileID: 0}

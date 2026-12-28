@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using PhysicsThief.Audio;
 
 namespace PhysicsThief.Level
 {
@@ -93,6 +94,7 @@ namespace PhysicsThief.Level
         {
             if (pressed == IsPressed) return;
             IsPressed = pressed;
+            AudioManager.PlayAt(SfxKeys.Plate, transform.position);
 
             if (gate != null) gate.SetOpen(IsSatisfied);
             OnPressedChanged?.Invoke(pressed);

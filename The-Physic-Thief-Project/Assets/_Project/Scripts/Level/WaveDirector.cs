@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using PhysicsThief.Audio;
 using PhysicsThief.Core;
 using PhysicsThief.Enemies;
 using PhysicsThief.Items;
@@ -141,6 +142,7 @@ namespace PhysicsThief.Level
             else yield return new WaitForSeconds(normalPause);
 
             WarningTimeLeft = next.warningTime;
+            if (WarningTimeLeft > 0f) AudioManager.Play(SfxKeys.WaveWarning);
             while (WarningTimeLeft > 0f)
             {
                 yield return null;
@@ -174,13 +176,16 @@ namespace PhysicsThief.Level
 
         private void HandleEnemySpawned(EnemyBase enemy)
         {
-            if (enemy is BossBase boss) boss.Engage();
+            if (!(enemy is BossBase boss)) return;
+            boss.Engage();
+            AudioManager.SetMusic(MusicTrackId.Boss);
         }
 
         private void HandleWaveCompleted(WaveData wave)
         {
             Detach();
             CurrentStep++;
+            AudioManager.SetMusic(AllCleared ? MusicTrackId.None : MusicTrackId.Ambient);
             if (!AllCleared) Schedule(BreakThenStartStep(pauseBetweenWaves));
             else
             {
@@ -215,6 +220,7 @@ namespace PhysicsThief.Level
                 WaveSpawner spawner = running;
                 Detach();
                 spawner.StopWave(true);
+                AudioManager.SetMusic(MusicTrackId.Ambient);   // the boss comes back with the wave
             }
             Schedule(StartCurrentStep(retryDelay));
         }

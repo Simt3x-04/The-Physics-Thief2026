@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using PhysicsThief.Audio;
 using PhysicsThief.Properties;
 
 namespace PhysicsThief.UI
@@ -63,6 +64,9 @@ namespace PhysicsThief.UI
         private int activeRowCount;
         private bool isFlickering;
 
+        private const float TickInterval = 0.25f;
+        private float nextTickTime;
+
         private void Awake()
         {
             physObj = GetComponent<PhysicalObject>();
@@ -94,7 +98,12 @@ namespace PhysicsThief.UI
         }
 
         private void HandleValueChanged(AttributeType type, float value) { Refresh(); }
-        private void HandleOverrideExpired(AttributeType type) { Refresh(); }
+        private void HandleOverrideExpired(AttributeType type)
+        {
+            Refresh();
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.PlayPropertySFX(type, PropertyAudioEvent.Expire, transform.position);
+        }
 
         /// <summary>Shows one row for each attribute that currently has a pasted value, stacked from the bottom.</summary>
         private void Refresh()
@@ -177,7 +186,12 @@ namespace PhysicsThief.UI
             {
                 StopFlicker();
             }
-            // TODO: play the ticking sound during the last second (AudioManager, GDD 3.8).
+
+            if (warning && Time.time >= nextTickTime)
+            {
+                nextTickTime = Time.time + TickInterval;
+                AudioManager.PlayAt(SfxKeys.Tick, transform.position);
+            }
         }
 
         private Bounds GetWorldBounds()
