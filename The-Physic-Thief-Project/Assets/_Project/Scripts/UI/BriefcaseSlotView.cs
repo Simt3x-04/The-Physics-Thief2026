@@ -6,7 +6,7 @@ using PhysicsThief.Properties;
 namespace PhysicsThief.UI
 {
     /// <summary>
-    /// One briefcase slot in the HUD: key number, attribute name, value, attribute color, and the
+    /// One briefcase slot in the HUD: key number, attribute picture, name, value, attribute color, and the
     /// locked / active / paste-target states. Fields marked "Optional" can be left empty.
     /// </summary>
     public class BriefcaseSlotView : MonoBehaviour
@@ -94,7 +94,10 @@ namespace PhysicsThief.UI
             background.color = filled ? filledColor : emptyColor;
             valueLabel.text = filled ? content.Value.GetFormattedValue() : string.Empty;
 
-            // No sprite yet: hide the icon completely (no white square).
+            // The HUD can pass its own sprite; otherwise the picture depends on the attribute and its value (fire, snowflake...).
+            if (filled && iconSprite == null) iconSprite = PropertyIcons.Get(content.Value.type, content.Value.value);
+
+            // No sprite: hide the icon completely (no white square).
             bool showIcon = filled && iconSprite != null;
             icon.sprite = iconSprite;
             if (icon.gameObject != background.gameObject) icon.gameObject.SetActive(showIcon);

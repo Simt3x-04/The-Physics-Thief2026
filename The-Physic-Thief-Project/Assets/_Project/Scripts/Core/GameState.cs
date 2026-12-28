@@ -9,6 +9,7 @@ namespace PhysicsThief.Core
         Paused,
         Cutscene,
         GameOver,
-        Ending
+        Ending,
+        Tutorial    // the "How to play" guide is on screen: gameplay frozen (appended last: serialized as an int)
     }
 }

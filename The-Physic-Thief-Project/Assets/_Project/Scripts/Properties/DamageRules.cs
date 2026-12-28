@@ -62,7 +62,7 @@ namespace PhysicsThief.Properties
 
         /// <summary>
         /// (speed - 2) x mass factor x hardness factor. Speed is how fast the object moves INTO the victim, in m/s.
-        /// E.g. at 10 m/s: barrel (25 kg, hardness 3) = 3.4; boulder (120 kg, hardness 8) = 30.8; pillow (hardness 1) = 0.5.
+        /// E.g. at 10 m/s: barrel (25 kg, hardness 4) = 5.5; boulder (120 kg, hardness 8) = 30.8; pillow (hardness 1) = 0.5.
         /// </summary>
         public static float ImpactDamage(float speed, float mass, float hardness)
         {

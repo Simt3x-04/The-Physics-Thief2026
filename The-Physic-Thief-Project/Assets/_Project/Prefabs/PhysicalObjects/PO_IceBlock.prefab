@@ -106,6 +106,7 @@ GameObject:
   - component: {fileID: 8168932286722034085}
   - component: {fileID: 5283211906571148747}
   - component: {fileID: 6525483933311255429}
+  - component: {fileID: 234723796251919298}
   m_Layer: 0
   m_Name: PO_IceBlock
   m_TagString: Untagged
@@ -234,6 +235,7 @@ MonoBehaviour:
   - type: 4
     value: 2
   acceptsPastes: 1
+  acceptsVelocity: 1
 --- !u!114 &8168932286722034085
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -307,3 +309,21 @@ MonoBehaviour:
   groundedMass: 200
   hoverReturnSpeed: 2
   hoverMaxSpeed: 3
+--- !u!114 &234723796251919298
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2370605943635597762}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9eda10bd61cc7ee47b69e67b5565c54b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Properties.Reactors.HardnessReactor
+  physObj: {fileID: 0}
+  fragileThreshold: 3
+  rigidThreshold: 8
+  shatterImpactSpeed: 4
+  fragileTint: {r: 1, g: 0.8, b: 0.88, a: 1}
+  rigidTint: {r: 0.7, g: 0.95, b: 1, a: 1}

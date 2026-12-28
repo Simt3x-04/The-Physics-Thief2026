@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 5045354407453057556}
   - component: {fileID: 1879562215272511022}
   - component: {fileID: 4462929263966746478}
+  - component: {fileID: 9195131555302661953}
   m_Layer: 0
   m_Name: Projectile
   m_TagString: Untagged
@@ -129,6 +130,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Enemies.Projectile
   Speed: 12
   Lifetime: 6
+--- !u!114 &9195131555302661953
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6751978904029570094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c30e3d644085248489e7b63a2519824a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Properties.PhysicalObject
+  definition: {fileID: 0}
+  displayName: Corn kernel
+  material: 0
+  baselineProperties:
+  - type: 0
+    value: 2
+  - type: 4
+    value: 4
+  acceptsPastes: 1
 --- !u!1001 &1181060081816403490
 PrefabInstance:
   m_ObjectHideFlags: 0

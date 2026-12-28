@@ -121,13 +121,15 @@ namespace PhysicsThief.UI
                 hudManager.Bind(playerHealth, inventory, scanner, interactor);
             }
 
-            // Start in the Playing state so the player can move immediately.
+            // Start in the Playing state so the player can move immediately,
+            // unless the "How to play" guide is already up: it switches to Playing itself when it is closed.
             if (GameManager.Instance != null)
             {
-                if (GameManager.Instance.State != GameState.Playing)
+                GameState current = GameManager.Instance.State;
+                if (current != GameState.Playing && current != GameState.Tutorial)
                     GameManager.Instance.SetState(GameState.Playing);
                 else
-                    HandleStateChanged(GameState.Playing);
+                    HandleStateChanged(current);
             }
 
             eventsWired = true;

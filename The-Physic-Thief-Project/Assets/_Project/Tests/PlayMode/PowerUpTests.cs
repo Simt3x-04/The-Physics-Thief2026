@@ -112,7 +112,7 @@ namespace PhysicsThief.Tests
             Assert.AreEqual(4f, model.PropertyDuration, 0.0001f, "3 s + 1 s");
             Assert.IsTrue(item.IsCollected);
             Assert.IsFalse(item.gameObject.activeSelf);
-            CollectionAssert.AreEqual(new[] { "Overclock: pasted properties last 4 s (max 7 s)" }, messages);
+            CollectionAssert.AreEqual(new[] { "Overclock: pasted properties last 4 s" }, messages);
         }
 
         [Test]

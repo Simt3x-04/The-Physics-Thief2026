@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
 using PhysicsThief.UI;
 
 namespace PhysicsThief.Core
@@ -16,6 +17,22 @@ namespace PhysicsThief.Core
         [Header("Scenes (must be in the Scene List of Build Profiles)")]
         [SerializeField] private string mainMenuScene = "MainMenu";
         [SerializeField] private string[] levelScenes;
+
+        [Header("Tutorial")]
+        [Tooltip("Show the 'How to play' guide (TutorialScreen) when a level finishes loading. H reopens it during play.")]
+        [SerializeField] private bool showTutorialOnLevelStart = true;
+        [Tooltip("Font of the guide: the same TMP font asset as the main menu (BBH Bogle SDF).")]
+        [SerializeField] private TMP_FontAsset tutorialFont;
+
+        public TMP_FontAsset TutorialFont => tutorialFont;
+
+        [Header("Retry")]
+        [Tooltip("On: 'Snooze and retry' loads the level again, so everything is as in a new game: start point, briefcase, " +
+                 "power-ups, puzzles, props and waves. Off: the player goes back to the last checkpoint and keeps the progress.")]
+        [SerializeField] private bool restartLevelOnRetry = true;
+
+        /// <summary>True if "Snooze and retry" loads the level again instead of going back to the last checkpoint.</summary>
+        public bool RestartLevelOnRetry => restartLevelOnRetry;
 
         [Header("Status (read-only at runtime)")]
         [SerializeField] private int currentLevel;
@@ -60,7 +77,10 @@ namespace PhysicsThief.Core
         /// <summary>Triggered on every state change: HUDs, screens, and audio register here.</summary>
         public event Action<GameState> OnGameStateChanged;
 
-        /// <summary>This is triggered when the player chooses "Snooze and retry": the LevelManager respawns the player and resets the area.</summary>
+        /// <summary>
+        /// Triggered by "Snooze and retry" when the level is NOT restarted from scratch (see RestartLevelOnRetry):
+        /// the LevelManager respawns the player and resets the area.
+        /// </summary>
         public event Action OnRetryRequested;
 
         public void StartGame()
@@ -88,7 +108,7 @@ namespace PhysicsThief.Core
             StartCoroutine(LoadSceneRoutine(mainMenuScene, GameState.MainMenu));
         }
 
-        private IEnumerator LoadSceneRoutine(string sceneName, GameState stateAfterLoad)
+        private IEnumerator LoadSceneRoutine(string sceneName, GameState stateAfterLoad, bool allowTutorial = true)
         {
             if (!Application.CanStreamedLevelBeLoaded(sceneName))
             {
@@ -109,7 +129,8 @@ namespace PhysicsThief.Core
             }
 
             LoadingScreen.Hide();
-            SetState(stateAfterLoad);
+            bool showTutorial = allowTutorial && stateAfterLoad == GameState.Playing && showTutorialOnLevelStart;
+            SetState(showTutorial ? GameState.Tutorial : stateAfterLoad);
         }
 
         public void PauseGame()
@@ -121,6 +142,18 @@ namespace PhysicsThief.Core
         {
             if (gameState == GameState.Paused) SetState(GameState.Playing);
         }
+        /// <summary>Opens the "How to play" guide (H key, see TutorialScreen): gameplay freezes until it is closed.</summary>
+        public void OpenTutorial()
+        {
+            if (gameState == GameState.Playing) SetState(GameState.Tutorial);
+        }
+
+        /// <summary>Closes the guide and goes back to playing.</summary>
+        public void CloseTutorial()
+        {
+            if (gameState == GameState.Tutorial) SetState(GameState.Playing);
+        }
+
         /// <summary>Called by the LevelManager when the player's HealthComponent.OnDied event fires: displays the death screen.</summary>
         public void ReportPlayerDeath()
         {
@@ -128,9 +161,17 @@ namespace PhysicsThief.Core
         }
 
         /// <summary>Button "Snooze and retry" of the death screen.</summary>
-        public void RetryFromCheckpoint()
+        public void Retry()
         {
             if (gameState != GameState.GameOver) return;
+
+            if (restartLevelOnRetry)
+            {
+                // The guide has just been read: H opens it again.
+                StartCoroutine(LoadSceneRoutine(SceneManager.GetActiveScene().name, GameState.Playing, allowTutorial: false));
+                return;
+            }
+
             SetState(GameState.Playing);
             OnRetryRequested?.Invoke();
         }
@@ -147,11 +188,12 @@ namespace PhysicsThief.Core
             if (gameState == newState) return;
             gameState = newState;
 
-            // Paused, GameOver, and Ending all freeze gameplay time.
+            // Paused, GameOver, Ending and Tutorial all freeze gameplay time.
             // Loading resets to 1 so async scene loads proceed even after a frozen state.
             bool frozen     = newState == GameState.Paused
                            || newState == GameState.GameOver
-                           || newState == GameState.Ending;
+                           || newState == GameState.Ending
+                           || newState == GameState.Tutorial;
             bool inGameplay = newState == GameState.Playing;
 
             if (newState == GameState.Loading) Time.timeScale = 1f;
@@ -176,7 +218,8 @@ namespace PhysicsThief.Core
 
             bool frozen     = gameState == GameState.Paused
                            || gameState == GameState.GameOver
-                           || gameState == GameState.Ending;
+                           || gameState == GameState.Ending
+                           || gameState == GameState.Tutorial;
             bool inGameplay = gameState == GameState.Playing;
 
             if (gameState == GameState.Loading) Time.timeScale = 1f;

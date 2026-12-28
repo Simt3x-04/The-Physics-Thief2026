@@ -6,10 +6,10 @@ namespace PhysicsThief.Enemies
     [CreateAssetMenu(menuName = "Physics Thief/MathExamData", fileName = "MathExamData")]
     public class MathExamData:EnemyData{
         [Header("GradesProjectile")]
+        [SerializeField] private Projectile gradeFivePrefab;
         [SerializeField] private Projectile gradeFourPrefab;
-        [SerializeField] private Projectile gradeThreePrefab;
-        [SerializeField] private float gradeThreeDamage = 25f;
-        [SerializeField] private float gradeFourDamage = 15f;
+        [SerializeField] private float gradeFourDamage = 25f;
+        [SerializeField] private float gradeFiveDamage = 15f;
 
         [Header("Phases")]
         [Range(0.0f, 1.0f)][SerializeField] private float phaseTwoHPPercentage = 0.5f;
@@ -42,13 +42,11 @@ namespace PhysicsThief.Enemies
         [Tooltip("Speed (m/s) while following. Gino walks at 7: he can still get away.")]
         [SerializeField] private float followSpeed = 2.5f;
 
-        [Header("ReflectedProj")]
-        [SerializeField] float minReflectedSpeed = 10f;
-        [SerializeField] float minReflectedElasticity = 0.5f;
-        [SerializeField] float reflectedDamageMultiplier = 1.5f;
+        // Grades sent back by the player hurt like thrown objects (Projectile.ReflectedDamage): their Mass and Hardness
+        // are on the PhysicalObject of the grade prefabs, not here.
 
-       public float GradeFourDamage => gradeFourDamage;
-        public float GradeThreeDamage => gradeThreeDamage;
+       public float GradeFiveDamage => gradeFiveDamage;
+        public float GradeFourDamage => gradeFourDamage;
         public float PhaseTwoHealthPercentage => phaseTwoHPPercentage;
         public float PhaseTwoSpeedMult => phaseTwoSpeedMult;
         public float AttackInterval => attackInterval;
@@ -58,19 +56,16 @@ namespace PhysicsThief.Enemies
         public float FollowDistance => followDistance;
         public float FollowSpeed => followSpeed;
         public float RadialSpawnRadius => radialSpawnRadius;
-        public float MinReflectedSpeed => minReflectedSpeed;
-        public float MinReflectedElasticity => minReflectedElasticity;
-        public float ReflectedDamageMultiplier => reflectedDamageMultiplier;
 
-        public Projectile GradePrefab(int grade) => grade == 3 ? gradeThreePrefab : gradeFourPrefab;
-        public float GradeDamage(int grade) => grade == 3 ? gradeThreeDamage : gradeFourDamage;
+        public Projectile GradePrefab(int grade) => grade == 4 ? gradeFourPrefab : gradeFivePrefab;
+        public float GradeDamage(int grade) => grade == 4 ? gradeFourDamage : gradeFiveDamage;
         public int SpreadCount(bool phaseTwo) => phaseTwo ? spreadCountPhaseTwo : spreadCountPhaseOne;
 
         protected override void OnValidate()
         {
             base.OnValidate();
+            gradeFiveDamage = Mathf.Max(0f, gradeFiveDamage);
             gradeFourDamage = Mathf.Max(0f, gradeFourDamage);
-            gradeThreeDamage = Mathf.Max(0f, gradeThreeDamage);
             phaseTwoHPPercentage = Mathf.Clamp01(phaseTwoHPPercentage);
             phaseTwoSpeedMult = Mathf.Max(1f, phaseTwoSpeedMult);
             attackInterval = Mathf.Max(0.1f, attackInterval);
@@ -81,9 +76,6 @@ namespace PhysicsThief.Enemies
             followDistance = Mathf.Max(0f, followDistance);
             followSpeed = Mathf.Max(0f, followSpeed);
             radialSpawnRadius = Mathf.Max(0f, radialSpawnRadius);
-            minReflectedSpeed = Mathf.Max(0f, minReflectedSpeed);
-            minReflectedElasticity = Mathf.Max(0f, minReflectedElasticity);
-            reflectedDamageMultiplier = Mathf.Max(0f, reflectedDamageMultiplier);
         }
     }
 }

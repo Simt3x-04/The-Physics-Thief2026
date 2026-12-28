@@ -75,6 +75,7 @@ namespace PhysicsThief.EditorTools
             }
 
             AddDoorSteps(root, modelPath);
+            RemoveDoorGlass(root);
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
@@ -103,9 +104,10 @@ namespace PhysicsThief.EditorTools
 
         /// <summary>
         /// Updates the PO_Train prefab that already exists (and every copy in the scenes, keeping their size):
-        /// adds a staircase outside each open door, so the player can walk in and out, and sets the train's properties.
+        /// adds a staircase outside each open door, removes the glass left in the end doorways,
+        /// so the player can walk in and out, and sets the train's properties.
         /// </summary>
-        [MenuItem("Tools/Physics Thief/Add Train Door Steps (PO_Train)", false, 41)]
+        [MenuItem("Tools/Physics Thief/Fix Train Doors (PO_Train)", false, 41)]
         public static void FixExisting()
         {
             string modelPath = AssetDatabase.FindAssets("t:Model", new[] { ModelFolder })
@@ -120,7 +122,7 @@ namespace PhysicsThief.EditorTools
             try
             {
                 SetTrainProperties(root);
-                string result = AddDoorSteps(root, modelPath);
+                string result = AddDoorSteps(root, modelPath) + "; " + RemoveDoorGlass(root);
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
                 Debug.Log("[Train] PO_Train updated: " + result);
             }
@@ -262,6 +264,60 @@ namespace PhysicsThief.EditorTools
                 box.center = new Vector3(0f, -thickness * 0.5f, 0f) * scale;
             }
             return OuterDoors.Length + " staircases added (side door, front door, rear door)";
+        }
+
+        // ---------- door glass ----------
+        // The "windows101" part of the model also has a glass pane inside the front and rear doorways
+        // (it belonged to the door). The doors are hidden, but that glass stayed, with its MeshCollider,
+        // so the player hit an invisible wall in the doorway. This copies the windows mesh without the
+        // triangles that are inside a doorway and uses the copy for both the renderer and the collider.
+        private const string NoDoorGlassFolder = "Assets/_Project/Art/Items/TRAIN";
+        private static readonly string[] EndDoorParts = { "door_lf", "door_rf" };
+
+        private static string RemoveDoorGlass(GameObject root)
+        {
+            var filters = root.GetComponentsInChildren<MeshFilter>(true);
+            var doorways = filters.Where(f => EndDoorParts.Contains(f.name) && f.sharedMesh != null)
+                .Select(f => { Bounds b = WorldBounds(f.sharedMesh.bounds, f.transform.localToWorldMatrix); b.Expand(0.01f); return b; })
+                .ToList();
+            if (doorways.Count == 0) return "door glass: door parts not found";
+
+            int removed = 0;
+            foreach (MeshFilter mf in filters)
+            {
+                if (mf.sharedMesh == null || !mf.name.StartsWith("windows") || EndDoorParts.Contains(mf.name)) continue;
+
+                Mesh src = mf.sharedMesh;
+                Vector3[] verts = src.vertices;
+                Matrix4x4 m = mf.transform.localToWorldMatrix;
+                bool InDoorway(int i) { Vector3 p = m.MultiplyPoint3x4(verts[i]); return doorways.Any(b => b.Contains(p)); }
+
+                Mesh copy = Object.Instantiate(src);
+                copy.name = src.name + "_NoDoorGlass";
+                int cut = 0;
+                for (int sub = 0; sub < src.subMeshCount; sub++)
+                {
+                    int[] tris = src.GetTriangles(sub);
+                    var kept = new System.Collections.Generic.List<int>(tris.Length);
+                    for (int i = 0; i < tris.Length; i += 3)
+                    {
+                        if (InDoorway(tris[i]) && InDoorway(tris[i + 1]) && InDoorway(tris[i + 2])) { cut++; continue; }
+                        kept.Add(tris[i]); kept.Add(tris[i + 1]); kept.Add(tris[i + 2]);
+                    }
+                    copy.SetTriangles(kept, sub);
+                }
+                if (cut == 0) { Object.DestroyImmediate(copy); continue; }   // nothing in a doorway (or already fixed)
+
+                string path = NoDoorGlassFolder + "/" + mf.name + "_NoDoorGlass.asset";
+                AssetDatabase.DeleteAsset(path);
+                AssetDatabase.CreateAsset(copy, path);
+                mf.sharedMesh = copy;
+                var col = mf.GetComponent<MeshCollider>();
+                if (col != null) col.sharedMesh = copy;
+                removed += cut;
+            }
+            AssetDatabase.SaveAssets();
+            return removed > 0 ? "door glass removed (" + removed + " triangles)" : "no door glass left";
         }
 
         private static Bounds WorldBounds(Bounds local, Matrix4x4 m)

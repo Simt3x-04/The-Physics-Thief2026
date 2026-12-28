@@ -82,6 +82,14 @@ namespace PhysicsThief.Player
         // False while the game is paused, the death screen is up, or a menu has focus (see SetInputEnabled).
         private bool inputEnabled = true;
 
+        // The mouse is ignored for a moment when the level starts or gameplay resumes: the movement made to press Play or
+        // close a menu (and the jump of the cursor when it gets locked) would otherwise turn the view to the ground.
+        private const float LookDelayAtStart = 0.5f;
+        private const float LookDelayAfterMenu = 0.1f;
+        private const float MaxLookDelayStep = 0.05f;   // a long loading frame must not use up the whole delay
+        private float lookDelay = LookDelayAtStart;
+        private bool gameplayStarted;
+
         private const float GroundStickVelocity = -2f;
         private const float CoyoteTime = 0.12f;
         private float coyoteTimer;
@@ -103,6 +111,14 @@ namespace PhysicsThief.Player
         private float slideTimer;
         private Vector3 slideDirection;
         private float normalHeight;
+        private float feetHeight;   // bottom of the capsule: it must not move when the height changes
+
+        /// <summary>Read by PlayerBodyAnimator.</summary>
+        public bool IsSliding => isSliding;
+        public bool IsCrouching => isCrouching;
+
+        /// <summary>Fired when an apple has really been eaten. FirstPersonHandsAction plays the eating animation from it.</summary>
+        public event System.Action<AppleItem> OnAppleEaten;
 
         void Start()
         {
@@ -132,6 +148,10 @@ namespace PhysicsThief.Player
             mainCamera.nearClipPlane = 0.03f;
 
             normalHeight = controller.height;
+            feetHeight = controller.center.y - controller.height * 0.5f;
+
+            // Run, crouch and jump animation of the body.
+            if (GetComponent<PlayerBodyAnimator>() == null) gameObject.AddComponent<PlayerBodyAnimator>();
             normalCameraHeight = cameraHeight;
 
             // Hide the models that block the first-person view, but keep their shadows.
@@ -162,8 +182,12 @@ namespace PhysicsThief.Player
             // Vertical mouse movement rotates only the camera.
             // UISettings.MouseSensitivity is the multiplier chosen in the Options panel (1.0 = the default feel).
             float sensitivity = mouseSensitivity * UISettings.MouseSensitivity;
-            float mouseX = lookLocked ? 0f : Input.GetAxis("Mouse X") * sensitivity;
-            float mouseY = lookLocked ? 0f : Input.GetAxis("Mouse Y") * sensitivity;
+            bool ignoreMouse = lookLocked || lookDelay > 0f;
+            if (lookDelay > 0f) lookDelay -= Mathf.Min(Time.unscaledDeltaTime, MaxLookDelayStep);
+            else gameplayStarted = true;
+
+            float mouseX = ignoreMouse ? 0f : Input.GetAxis("Mouse X") * sensitivity;
+            float mouseY = ignoreMouse ? 0f : Input.GetAxis("Mouse Y") * sensitivity;
 
             verticalRotation -= mouseY;
             verticalRotation = Mathf.Clamp(verticalRotation, -maxLookUp, maxLookDown);
@@ -217,13 +241,13 @@ namespace PhysicsThief.Player
                 if (Input.GetKey(KeyCode.C))
                 {
                     isCrouching = true;
-                    controller.height = slideHeight;
+                    SetCapsuleHeight(slideHeight);
                     currentSpeed = crouchSpeed;
                 }
-                else if (isCrouching)
+                else if (isCrouching && CanStandUp())
                 {
                     isCrouching = false;
-                    controller.height = normalHeight;
+                    SetCapsuleHeight(normalHeight);
                 }
 
                 if (!isCrouching)
@@ -296,7 +320,7 @@ namespace PhysicsThief.Player
         {
             isSliding = true;
             slideTimer = slideDuration;
-            controller.height = slideHeight;
+            SetCapsuleHeight(slideHeight);
 
             float moveX = Input.GetAxis("Horizontal");
             float moveZ = Input.GetAxis("Vertical");
@@ -324,11 +348,37 @@ namespace PhysicsThief.Player
             }
         }
 
+        /// <summary>
+        /// Changes the capsule from the top: the feet stay on the ground.
+        /// (Changing only the height shrinks it from both ends, and the body sank half a meter into the ground.)
+        /// </summary>
+        private void SetCapsuleHeight(float height)
+        {
+            Vector3 center = controller.center;
+            center.y = feetHeight + height * 0.5f;
+            controller.height = height;
+            controller.center = center;
+        }
+
+        /// <summary>False while something low is above the head: Gino stays crouched instead of going through it.</summary>
+        private bool CanStandUp()
+        {
+            float radius = controller.radius * 0.9f;
+            Vector3 origin = transform.position + Vector3.up * (feetHeight + controller.height - radius);
+            foreach (RaycastHit hit in Physics.SphereCastAll(origin, radius, Vector3.up, normalHeight - controller.height,
+                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                // distance 0 = already touching at the start (ground, walls beside the player): not a ceiling
+                if (hit.distance > 0f && !hit.collider.transform.IsChildOf(transform)) return false;
+            }
+            return true;
+        }
+
         private void EndSlide()
         {
             isSliding = false;
             isCrouching = false;
-            controller.height = normalHeight;
+            SetCapsuleHeight(normalHeight);
         }
 
         /// <summary>TODO: Sign up for input events and healthComp.OnDied.</summary>
@@ -361,6 +411,7 @@ namespace PhysicsThief.Player
             float before = healthComp.CurrentHP;
             healthComp.Heal(apple.HealAmount);   // fires OnHealthChanged: the HUD health bar updates from that event
             healedAmount = healthComp.CurrentHP - before;
+            OnAppleEaten?.Invoke(apple);
             return result;
         }
 
@@ -396,6 +447,7 @@ namespace PhysicsThief.Player
         /// </summary>
         public void SetInputEnabled(bool acceptInput)
         {
+            if (acceptInput && !inputEnabled) lookDelay = gameplayStarted ? LookDelayAfterMenu : LookDelayAtStart;
             inputEnabled = acceptInput;
         }
 

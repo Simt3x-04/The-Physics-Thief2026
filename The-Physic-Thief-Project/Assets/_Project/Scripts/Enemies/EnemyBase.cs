@@ -78,6 +78,20 @@ namespace PhysicsThief.Enemies
 
         public bool IsDead { get; protected set; }
 
+        /// <summary>
+        /// A target for practice (tutorial): no AI at all, so it never moves, chases or attacks; it still takes damage,
+        /// reacts to pasted properties and dies like any enemy.
+        /// </summary>
+        public bool IsTrainingDummy { get; private set; }
+
+        /// <summary>Turns the AI off for good (see IsTrainingDummy). Call it right after spawning the enemy.</summary>
+        public void MakeTrainingDummy()
+        {
+            IsTrainingDummy = true;
+            stateMachine.ChangeState(null, this);
+            Stop();
+        }
+
         /// <summary>Fired once when the enemy dies. Used by WaveSpawner to know when a wave is cleared.</summary>
         public event System.Action<EnemyBase> Died;
 
@@ -99,6 +113,7 @@ namespace PhysicsThief.Enemies
         }
 
         protected virtual void Start(){
+            if (IsTrainingDummy) return;
             IEnemyState idle = CreateIdleState();
             if(idle!=null) stateMachine.ChangeState(idle, this);
         }
@@ -128,7 +143,7 @@ namespace PhysicsThief.Enemies
         {
             if (IsDead) return;
             if (IsBurning) healthComp.TakeDamage(burnDamagePerSecond * Time.deltaTime);   // fire ignores armor
-            if (IsDead || IsFrozen || IsLaunched) return;
+            if (IsDead || IsFrozen || IsLaunched || IsTrainingDummy) return;
             stateMachine.Tick(this);
         }
 

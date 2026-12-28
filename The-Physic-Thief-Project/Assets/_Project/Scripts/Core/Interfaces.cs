@@ -15,6 +15,16 @@ namespace PhysicsThief.Core
         bool IsSlippery { get; }
     }
 
+    /// <summary>
+    /// Told when the player starts and stops aiming a Velocity paste at it (left click held, released to launch),
+    /// e.g. an enemy projectile that stops in mid-air meanwhile, so that it can be sent back.
+    /// </summary>
+    public interface IVelocityAimTarget
+    {
+        void OnVelocityAimStarted();
+        void OnVelocityAimEnded();
+    }
+
     /// <summary>Objects that LevelManager/PuzzleRoom can reset to their initial state.</summary>
     public interface IResettable
     {

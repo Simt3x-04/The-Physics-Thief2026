@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 7678034201600390527}
   - component: {fileID: 7490398833346054763}
   - component: {fileID: 1424682601892706637}
+  - component: {fileID: 5267190984258804140}
   m_Layer: 0
   m_Name: PoisonDartPrefab
   m_TagString: Untagged
@@ -97,6 +98,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Enemies.PoisonDart
   Speed: 12
   Lifetime: 6
+--- !u!114 &5267190984258804140
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 244141765627990752}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c30e3d644085248489e7b63a2519824a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Properties.PhysicalObject
+  definition: {fileID: 0}
+  displayName: Venom dart
+  material: 0
+  baselineProperties:
+  - type: 0
+    value: 1
+  - type: 4
+    value: 5
+  acceptsPastes: 1
 --- !u!1 &759867412179044576
 GameObject:
   m_ObjectHideFlags: 0

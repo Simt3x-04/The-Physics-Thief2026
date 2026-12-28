@@ -28,8 +28,7 @@ namespace PhysicsThief.Items
 
         protected override string UpgradedMessage(BriefcaseModel model)
         {
-            return "Overclock: pasted properties last " + Seconds(model.PropertyDuration) + " s (max "
-                   + Seconds(BriefcaseModel.MaxDuration) + " s)";
+            return "Overclock: pasted properties last " + Seconds(model.PropertyDuration) + " s";
         }
 
         protected override string AlreadyMaxedMessage(BriefcaseModel model)

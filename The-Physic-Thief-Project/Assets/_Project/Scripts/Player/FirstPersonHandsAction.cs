@@ -2,22 +2,24 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using PhysicsThief.Properties;
+using PhysicsThief.Items;
 
 namespace PhysicsThief.Player
 {
     /// <summary>
-    /// First-person hand animation for copy / paste.
+    /// First-person hand animation for copy / paste, and for eating an apple.
     /// Uses a pair of "first-person arms" attached to the camera (FP_Viewmodel, built by Tools/Hands/Build First-Person Viewmodel),
     /// rendered by a separate overlay camera, so they never clip into the body or the scene and never change the player's view direction.
     /// Copy : the right hand lifts the bag to the lower right and opens it -> the left hand reaches out and "grabs" -> puts it in the bag -> closes and lowers it.
     /// Paste: the right hand lifts the bag and opens it -> the left hand takes something out -> reaches forward and lets go -> closes and lowers the bag.
-    /// Plays when the PlayerScanner really copies or pastes. It is purely visual: the player keeps moving, jumping and
+    /// Eat  : the left hand lifts the apple in front of the view and brings it to the mouth, one bite at a time, until only the core is left.
+    /// Plays when the PlayerScanner really copies or pastes, or when PlayerController really eats an apple. It is purely visual: the player keeps moving, jumping and
     /// looking around while the hands work.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public class FirstPersonHandsAction : MonoBehaviour
     {
-        public enum ActionType { Copy, Paste }
+        public enum ActionType { Copy, Paste, Eat }
 
         [Header("References")]
         public PlayerController player;
@@ -70,6 +72,27 @@ namespace PhysicsThief.Player
         public float duration = 1.75f;
         [Range(0.5f, 2f)] public float speed = 1f;
 
+        [Header("Eating an apple (left hand)")]
+        [Tooltip("Where the hand shows the apple between two bites (camera space, center of the apple).")]
+        public Vector3 appleShow = new Vector3(-0.03f, -0.045f, 0.34f);
+        [Tooltip("Where the apple is during a bite: close to the mouth, just below the view.")]
+        public Vector3 appleMouth = new Vector3(-0.01f, -0.095f, 0.19f);
+        [Tooltip("Size of the apple in the hand. The one on the tree is bigger than Gino's hand.")]
+        public float appleScale = 0.5f;
+        [Tooltip("Palm direction while holding the apple: toward the face.")]
+        public Vector3 applePalmDir = new Vector3(0.75f, 0.25f, -0.6f);
+        public Vector3 appleElbowHint = new Vector3(-0.7f, -1.2f, 0.1f);
+        [Tooltip("Where the apple sits in the hand: meters from the wrist along the fingers, and toward the palm side.")]
+        public float appleAlongFingers = 0.085f;
+        public float appleTowardPalm = 0.045f;
+        [Range(0, 1)] public float appleGrip = 0.55f;
+        [Tooltip("Seconds to lift the apple, for each bite, and to look at the core before the hand goes down.")]
+        public float eatRaise = 0.35f;
+        public float eatBite = 0.48f;
+        public float eatEnd = 0.25f;
+        [Tooltip("Seconds of green plus signs for each apple. 0 = none.")]
+        public float healEffectTime = 2.2f;
+
         [Header("Fingers")]
         public float fingerCurlAngle = 45f;
         [Range(0, 1)] public float rightGrip = 0.6f;
@@ -97,7 +120,18 @@ namespace PhysicsThief.Player
         ActionType type;
         int attribute, lastCopiedAttribute;
 
+        // Middle of each bite, in apple space (-z looks at the camera). After these, the last bite leaves the core.
+        static readonly Vector3[] BiteDirections =
+        {
+            new Vector3(0.35f, 0.25f, -1f), new Vector3(-0.75f, 0.1f, -0.8f), new Vector3(0.15f, -0.5f, -1f)
+        };
+        BittenApple heldApple;
+        HealPlusEffect healEffect;
+        Transform appleSource;
+        int applesWaiting;   // eaten while the hand was still busy with the previous one
+
         PlayerScanner subscribedScanner;
+        PlayerController subscribedPlayer;
         bool started;
 
         // Subscribed from Start, not Awake: PlayerController.Start moves the camera (which holds the scanner) under the player.
@@ -106,6 +140,14 @@ namespace PhysicsThief.Player
             started = true;
             Init();
             Subscribe();
+
+            // Prepared now, so the first apple does not cause a small freeze
+            AppleItem anyApple = FindFirstObjectByType<AppleItem>();
+            if (initialized && anyApple != null)
+            {
+                appleSource = anyApple.Visual;
+                if (PrepareApple()) heldApple.SetVisible(false);
+            }
         }
 
         void OnEnable()
@@ -115,6 +157,11 @@ namespace PhysicsThief.Player
 
         void Subscribe()
         {
+            if (!subscribedPlayer && player)
+            {
+                subscribedPlayer = player;
+                subscribedPlayer.OnAppleEaten += HandleAppleEaten;
+            }
             if (subscribedScanner) return;
             if (!scanner) scanner = GetComponentInChildren<PlayerScanner>(true);
             if (!scanner)
@@ -129,6 +176,8 @@ namespace PhysicsThief.Player
 
         void Unsubscribe()
         {
+            if (subscribedPlayer) subscribedPlayer.OnAppleEaten -= HandleAppleEaten;
+            subscribedPlayer = null;
             if (!subscribedScanner) return;
             subscribedScanner.OnPropertyCopied -= HandleCopied;
             subscribedScanner.OnPropertyPasted -= HandlePasted;
@@ -137,6 +186,15 @@ namespace PhysicsThief.Player
 
         void HandleCopied(AttributeType attributeType) => Play(ActionType.Copy, (int)attributeType);
         void HandlePasted() => Play(ActionType.Paste);
+
+        void HandleAppleEaten(AppleItem apple)
+        {
+            if (!initialized) return;
+            appleSource = apple.Visual;
+            ShowHealing();
+            if (playing && type == ActionType.Eat) applesWaiting++;
+            else Play(ActionType.Eat);
+        }
 
         void Init()
         {
@@ -216,15 +274,21 @@ namespace PhysicsThief.Player
 
         void SetViewmodelVisible(bool v)
         {
-            foreach (var r in vmRenderers) if (r) r.enabled = v;
-            foreach (var r in worldBagRenderers) if (r) r.enabled = !v;
+            // While eating, the bag stays where it is: in the right hand of the body
+            bool withBag = v && type != ActionType.Eat;
+            foreach (var r in vmRenderers) if (r) r.enabled = r == bagBackR || r == bagFrontR ? withBag : v;
+            foreach (var r in worldBagRenderers) if (r) r.enabled = !withBag;
+            if (heldApple != null) heldApple.SetVisible(v && type == ActionType.Eat);
         }
 
         // ------------------------------------------------------------ Trigger
         public bool Play(ActionType action, int attributeIndex = -1)
         {
             if (!initialized) Init();
-            if (playing || !enabled) return false;
+            // Copy and paste do not wait for the apple
+            if (playing && (type != ActionType.Eat || action == ActionType.Eat) || !enabled) return false;
+            if (action == ActionType.Eat && !PrepareApple()) return false;
+            applesWaiting = 0;
             type = action;
             attribute = attributeIndex >= 0 ? attributeIndex : lastCopiedAttribute;
             if (action == ActionType.Copy) lastCopiedAttribute = attribute;
@@ -246,6 +310,12 @@ namespace PhysicsThief.Player
                 if (bagFront) bagFront.localRotation = bagFrontRest;
                 SetViewmodelVisible(false);
                 needsRestore = false;
+                return;
+            }
+
+            if (type == ActionType.Eat)
+            {
+                StepEat(dt);
                 return;
             }
 
@@ -321,10 +391,96 @@ namespace PhysicsThief.Player
             }
         }
 
+        // ------------------------------------------------------------ Eating
+        void ShowHealing()
+        {
+            if (healEffectTime <= 0f) return;
+            if (!healEffect)
+            {
+                var go = new GameObject("HealPlusEffect") { layer = HandsLayer };
+                go.transform.SetParent(cam, false);
+                healEffect = go.AddComponent<HealPlusEffect>();
+            }
+            healEffect.Play(healEffectTime);
+        }
+
+        int HandsLayer => vmRenderers.Length > 0 ? vmRenderers[0].gameObject.layer : viewmodel.gameObject.layer;
+
+        bool PrepareApple()
+        {
+            if (heldApple == null) heldApple = BittenApple.Create(appleSource, cam, HandsLayer);
+            if (heldApple == null) return false;
+            heldApple.Restore();
+            return true;
+        }
+
+        void StepEat(float dt)
+        {
+            t += dt * speed * (applesWaiting > 0 ? 1.6f : 1f);
+            int bites = BiteDirections.Length + 1;
+            float bitesEnd = eatRaise + bites * eatBite;
+            float T = bitesEnd + eatEnd + eatRaise;
+            float w = Smooth(Ramp(t, 0f, eatRaise)) * (1f - Smooth(Ramp(t, T - eatRaise, T)));
+
+            // Each bite: to the mouth (fast), a short tug while the piece comes off, back to where it can be seen
+            float near = 0f, tug = 0f;
+            if (t > eatRaise && t < bitesEnd)
+            {
+                float u = Mathf.Repeat((t - eatRaise) / eatBite, 1f);
+                near = Smooth(Ramp(u, 0f, 0.36f)) * (1f - Smooth(Ramp(u, 0.5f, 0.88f)));
+                tug = Mathf.Sin(Ramp(u, 0.36f, 0.62f) * Mathf.PI);
+            }
+            int done = Mathf.Clamp(Mathf.FloorToInt((t - eatRaise) / eatBite + 1f - 0.42f), 0, bites);
+            while (heldApple.BiteCount < done)
+            {
+                if (heldApple.BiteCount < BiteDirections.Length) heldApple.Bite(BiteDirections[heldApple.BiteCount]);
+                else heldApple.BiteToCore();
+            }
+
+            Vector3 apple = Vector3.Lerp(appleShow, appleMouth, near) + new Vector3(0f, -0.012f, 0.01f) * tug;
+            Vector3 palmDir = cam.rotation * applePalmDir.normalized;
+            // The wrist goes where the apple ends up in the right place. The hand turns with the forearm: two passes are enough.
+            Vector3 wrist = cam.TransformPoint(apple) - palmDir * appleTowardPalm;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                foreach (var b in new[] { lArm, lFore, lHand }) b.localRotation = rest[b];
+                SolveArm(lArm, lFore, lHand, wrist, cam.TransformPoint(appleElbowHint), null, 1f);
+                OrientHand(lHand, lFore, lPalmInHand, lFingersInHand, palmDir, 1f);
+                wrist += cam.TransformPoint(apple) - AppleInHand();
+            }
+            foreach (var b in new[] { lArm, lFore, lHand }) b.localRotation = rest[b];
+            SolveArm(lArm, lFore, lHand, wrist, cam.TransformPoint(appleElbowHint), null, w);
+            OrientHand(lHand, lFore, lPalmInHand, lFingersInHand, palmDir, w);
+            Curl(lCurl, appleGrip, fingerCurlAngle);
+
+            Transform a = heldApple.Transform;
+            a.position = AppleInHand();
+            a.rotation = cam.rotation * Quaternion.Euler(-14f - 10f * near + 8f * tug, 0f, -8f + 6f * tug);
+            a.localScale = Vector3.one * appleScale;
+
+            if (t < T) return;
+            playing = false;
+            OnActionFinished?.Invoke(type, attribute);
+            if (applesWaiting <= 0) return;
+            int waiting = applesWaiting - 1;
+            if (Play(ActionType.Eat)) applesWaiting = waiting;
+        }
+
+        Vector3 AppleInHand() => lHand.position
+            + lHand.rotation * lFingersInHand * appleAlongFingers
+            + lHand.rotation * lPalmInHand * appleTowardPalm;
+
         void OnDisable()
         {
             Unsubscribe();
             if (initialized) SetViewmodelVisible(false);
+            playing = false;
+            applesWaiting = 0;
+        }
+
+        void OnDestroy()
+        {
+            if (heldApple != null) heldApple.Destroy();
         }
 
 #if UNITY_EDITOR

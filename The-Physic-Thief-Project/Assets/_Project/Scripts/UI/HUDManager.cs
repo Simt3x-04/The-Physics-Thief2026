@@ -83,6 +83,7 @@ namespace PhysicsThief.UI
         private float trailHealth;
         private float timeSinceDamage;
         private float scannerRefreshTimer;
+        private bool overlayShowsCooldown;   // keeps refreshing until the last copy cooldown on the panel is gone
 
         private void OnEnable()
         {
@@ -123,6 +124,7 @@ namespace PhysicsThief.UI
             {
                 scanner.OnTargetChanged += HandleTargetChanged;
                 scanner.OnMessage += ShowMessage;
+                scanner.OnPropertyCopied += HandlePropertyCopied;
             }
             if (interactor != null)
             {
@@ -140,6 +142,7 @@ namespace PhysicsThief.UI
             {
                 scanner.OnTargetChanged -= HandleTargetChanged;
                 scanner.OnMessage -= ShowMessage;
+                scanner.OnPropertyCopied -= HandlePropertyCopied;
             }
             if (interactor != null)
             {
@@ -285,9 +288,15 @@ namespace PhysicsThief.UI
             if (shownTarget != null) ShowScannerOverlay(shownTarget);
         }
 
+        /// <summary>An attribute was just copied: show its copy cooldown on the panel at once.</summary>
+        private void HandlePropertyCopied(AttributeType type)
+        {
+            if (shownTarget != null) ShowScannerOverlay(shownTarget);
+        }
+
         /// <summary>
-        /// While a pasted property is active, or the object has a live speed (a moving enemy), refresh the panel a few
-        /// times per second so that the countdown and the speed are up to date.
+        /// While a pasted property or a copy cooldown is active, or the object has a live speed (a moving enemy),
+        /// refresh the panel a few times per second so that the countdowns and the speed are up to date.
         /// </summary>
         private void RefreshScannerTimers(float dt)
         {
@@ -297,7 +306,7 @@ namespace PhysicsThief.UI
             if (scannerRefreshTimer > 0f) return;
             scannerRefreshTimer = ScannerRefreshInterval;
 
-            if (shownTarget.LiveVelocity != null)
+            if (shownTarget.LiveVelocity != null || overlayShowsCooldown)
             {
                 ShowScannerOverlay(shownTarget);
                 return;
@@ -315,18 +324,24 @@ namespace PhysicsThief.UI
 
         /// <summary>
         /// Lists the five attributes (key number, name, value). A temporarily modified attribute is highlighted
-        /// and shows its original value and remaining seconds; locked attributes are greyed out.
+        /// and shows its original value and remaining seconds; locked attributes are greyed out. An attribute on copy
+        /// cooldown has a greyed label and the seconds left before it can be copied again ("wait 3.2s").
         /// </summary>
         public void ShowScannerOverlay(PhysicalObject target)
         {
             scannerPanel.SetActive(true);
             scannerTitle.text = target.DisplayName;
+            overlayShowsCooldown = false;
 
             var sb = new StringBuilder();
             foreach (AttributeType type in Enum.GetValues(typeof(AttributeType)))
             {
                 bool locked = inventory != null && !inventory.Model.IsAttributeUnlocked(type);
-                Color labelColor = locked ? LockedTextColor : GetAttributeColor(type);
+                float cooldown = target.GetCopyCooldown(type);
+                bool coolingDown = cooldown > 0f;
+                if (coolingDown) overlayShowsCooldown = true;
+
+                Color labelColor = locked || coolingDown ? LockedTextColor : GetAttributeColor(type);
                 string value = PropertyValue.Format(type, target.GetValue(type));
 
                 sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(labelColor)).Append('>')
@@ -347,6 +362,12 @@ namespace PhysicsThief.UI
                 else
                 {
                     sb.Append(value);
+                }
+
+                if (coolingDown)
+                {
+                    sb.Append("  <color=#").Append(ColorUtility.ToHtmlStringRGB(LockedTextColor)).Append(">wait ")
+                      .Append(cooldown.ToString("0.0", CultureInfo.InvariantCulture)).Append("s</color>");
                 }
                 sb.AppendLine();
             }

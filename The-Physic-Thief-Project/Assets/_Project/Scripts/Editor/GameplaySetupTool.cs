@@ -164,15 +164,21 @@ namespace PhysicsThief.EditorTools
         {
             if (Object.FindFirstObjectByType<WaveDirector>() != null) return;
 
-            WaveData first = CreateOrLoadWave("Wave_01", "Wave 1", 4, new[]
+            WaveData first = CreateOrLoadWave("Wave_01", "Wave 1", 3, new[]
             {
-                ("CornSoldierPrefab", 3, 1f, 0f), ("AngryCarrotPrefab", 2, 1f, 2f),
-                ("HornetPrefab", 2, 1.5f, 2f)   // SpearBeetle left out until it is fully implemented
+                ("AngryCarrotPrefab", 2, 1f, 0f), ("SpearBeetlePrefab", 1, 0f, 2f),
+                ("AngryCarrotPrefab", 2, 1f, 2f), ("SpearBeetlePrefab", 2, 1.5f, 2f)
+            });
+            WaveData second = CreateOrLoadWave("Wave_02", "Wave 2", 5, new[]
+            {
+                ("CornSoldierPrefab", 2, 1f, 0f), ("HornetPrefab", 2, 1.5f, 1f), ("AngryCarrotPrefab", 2, 1f, 2f),
+                ("CornSoldierPrefab", 2, 1f, 2f), ("SpearBeetlePrefab", 1, 0f, 1f), ("HornetPrefab", 1, 0f, 1f)
             });
             WaveData boss = CreateOrLoadWave("Wave_Boss", "Math Exam", 1, new[] { ("MathExamPrefab", 1, 0f, 0f) });
 
             var root = new GameObject("Waves");
             var director = root.AddComponent<WaveDirector>();
+            root.AddComponent<UI.WaveWarningUI>();
             var enemies = new GameObject("Enemies").transform;
             enemies.SetParent(root.transform, false);
 
@@ -204,9 +210,10 @@ namespace PhysicsThief.EditorTools
 
             var so = new SerializedObject(director);
             var steps = so.FindProperty("steps");
-            steps.arraySize = 2;
-            SetStep(steps.GetArrayElementAtIndex(0), waveSpawner, first);
-            SetStep(steps.GetArrayElementAtIndex(1), bossSpawner, boss);
+            steps.arraySize = 3;
+            SetStep(steps.GetArrayElementAtIndex(0), waveSpawner, first, gracePeriod: 30f, endGraceWithUpgrades: false);
+            SetStep(steps.GetArrayElementAtIndex(1), waveSpawner, second, gracePeriod: 60f, warningTime: 10f);
+            SetStep(steps.GetArrayElementAtIndex(2), bossSpawner, boss);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             report.Add($"added the waves ({around.Count} spawn points around the player) and the final boss");
@@ -224,10 +231,14 @@ namespace PhysicsThief.EditorTools
             return spawner;
         }
 
-        private static void SetStep(SerializedProperty step, WaveSpawner spawner, WaveData wave)
+        private static void SetStep(SerializedProperty step, WaveSpawner spawner, WaveData wave,
+            float gracePeriod = 0f, float warningTime = 0f, bool endGraceWithUpgrades = true)
         {
             step.FindPropertyRelative("spawner").objectReferenceValue = spawner;
             step.FindPropertyRelative("wave").objectReferenceValue = wave;
+            step.FindPropertyRelative("gracePeriod").floatValue = gracePeriod;
+            step.FindPropertyRelative("endGraceWhenUpgradesCollected").boolValue = endGraceWithUpgrades;
+            step.FindPropertyRelative("warningTime").floatValue = warningTime;
         }
 
         private static WaveData CreateOrLoadWave(string file, string displayName, int maxAlive,
