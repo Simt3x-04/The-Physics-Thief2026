@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 using PhysicsThief.Properties;
 using System.Collections;
 
@@ -73,6 +74,7 @@ namespace PhysicsThief.Enemies
 
             Projectile kernel = Instantiate(cornData.KernelPrefab, firePoint.position, Quaternion.LookRotation(direction));
             kernel.Launch(direction, gameObject, data.AttackDamage);
+            PlayShot(SfxKeys.ShootKernel, firePoint.position);
         }
     }         
 }

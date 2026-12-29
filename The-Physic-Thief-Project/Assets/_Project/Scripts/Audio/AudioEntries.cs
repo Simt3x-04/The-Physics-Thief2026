@@ -37,6 +37,9 @@ namespace PhysicsThief.Audio
         public const string Helicopter = "helicopter";
         public const string ToyCar = "toy_car";
         public const string Emerge = "emerge";
+        public const string ShootKernel = "shoot_kernel";
+        public const string ShootDart = "shoot_dart";
+        public const string ShootGrade = "shoot_grade";
     }
 
     [Serializable]

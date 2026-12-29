@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System.Collections;
+using PhysicsThief.Audio;
 using PhysicsThief.Core;
 using PhysicsThief.Player;
 
@@ -304,6 +305,7 @@ namespace PhysicsThief.Enemies
 
             number.Launch(direction, gameObject, examData.GradeDamage(grade));
             thrower.SmoothFlight(number, heldRotation);
+            PlayShot(SfxKeys.ShootGrade, position);
         }
 
         private IEnumerator IgnoreBodyFor(Projectile number, float seconds)
@@ -413,6 +415,7 @@ namespace PhysicsThief.Enemies
             }
             volley.Clear();
             volleyDirections.Clear();
+            PlayShot(SfxKeys.ShootGrade, firePoint.position);
         }
 
         public void IgnoreCollisionsWithinVolley()

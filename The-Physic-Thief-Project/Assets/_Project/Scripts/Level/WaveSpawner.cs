@@ -488,10 +488,12 @@ namespace PhysicsThief.Level
 
         private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
 
-        /// <summary>The boss wants company: they come out of the ground around it, and leave when it dies.</summary>
+        /// <summary>The boss wants company: the horn sounds and they come out of the ground around it, and leave when it dies.</summary>
         private void OnCalledForHelp(EnemyBase caller, IReadOnlyList<EnemyBase> prefabs)
         {
-            if (IsRunning && prefabs.Count > 0) StartCoroutine(SpawnHelpers(caller, prefabs));
+            if (!IsRunning || prefabs.Count == 0) return;
+            AudioManager.Play(SfxKeys.WaveWarning);     // the horn, like for a wave
+            StartCoroutine(SpawnHelpers(caller, prefabs));
         }
 
         private IEnumerator SpawnHelpers(EnemyBase caller, IReadOnlyList<EnemyBase> prefabs)

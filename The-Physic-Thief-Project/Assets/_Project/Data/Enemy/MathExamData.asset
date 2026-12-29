@@ -32,6 +32,7 @@ MonoBehaviour:
   hitSfx: {fileID: 0}
   deathSfx: {fileID: 0}
   deathVfx: {fileID: 0}
+  shotSoundFar: 18
   gradeFivePrefab: {fileID: 2347990613315386760, guid: d93e02a9cafa45d7a457c366e8c04cd5, type: 3}
   gradeFourPrefab: {fileID: 3996893246777491410, guid: b8c2de2d44f1474ebb9046dde63cd3dd, type: 3}
   gradeFourDamage: 16

@@ -17,8 +17,11 @@ namespace PhysicsThief.Core
         public float CurrentHP => currentHP;
         public bool IsDead { get; private set; }
         public bool IsPoisoned => poisonCoroutine != null;
+        /// <summary>For the listeners of OnHealthChanged: the last damage was a venomous sting or the poison itself.</summary>
+        public bool LastDamageWasPoison { get; private set; }
 
         private Coroutine poisonCoroutine;
+        private bool nextIsPoison;
 
         /// <summary>Arguments: current HP, max HP.</summary>
         public event Action<float, float> OnHealthChanged;
@@ -40,6 +43,8 @@ namespace PhysicsThief.Core
 
         public void TakeDamage(float amount)
         {
+            LastDamageWasPoison = nextIsPoison;
+            nextIsPoison = false;
             if (IsDead || amount <= 0f) return;
 
             currentHP = Mathf.Max(0f, currentHP - amount);
@@ -75,6 +80,9 @@ namespace PhysicsThief.Core
             OnHealthChanged?.Invoke(currentHP, maxHP);
         }
 
+        /// <summary>The next damage comes from something venomous.</summary>
+        public void MarkNextDamageAsPoison() => nextIsPoison = true;
+
          public void PoisonDamage(float dps, float duration)
         {
             if (IsDead || dps <= 0f || duration <= 0f)
@@ -106,6 +114,7 @@ namespace PhysicsThief.Core
 
                 elapsed += delta;
 
+                MarkNextDamageAsPoison();
                 TakeDamage(dps * delta);
             }
 

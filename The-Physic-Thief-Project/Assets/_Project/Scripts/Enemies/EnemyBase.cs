@@ -188,6 +188,10 @@ namespace PhysicsThief.Enemies
             AudioManager.PlayClipAt(data.HitSfx, SfxKeys.EnemyHit, transform.position);
         }
 
+        /// <summary>The sound of a shot, heard only near the enemy.</summary>
+        protected void PlayShot(string clipKey, Vector3 from) =>
+            AudioManager.PlayNear(clipKey, from, EnemyData.ShotSoundNear, data.ShotSoundFar);
+
         // Horizontal speed (falling does not count), rounded so that the scanner shows a clean number.
         private float CurrentSpeed()
         {

@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 using System.Collections;
 
 namespace PhysicsThief.Enemies
@@ -126,6 +127,7 @@ namespace PhysicsThief.Enemies
             PoisonDart dart = Instantiate(hornetData.VenomDartPrefab, firePoint.position, firePoint.rotation);
             Vector3 direction = ((target.position + Vector3.up * eyeHeight) - firePoint.position).normalized;
             dart.Launch(direction, hornetData.AttackDamage, hornetData.PoisonDps, hornetData.PoisonDuration, gameObject);
+            PlayShot(SfxKeys.ShootDart, firePoint.position);
         }
 
         
