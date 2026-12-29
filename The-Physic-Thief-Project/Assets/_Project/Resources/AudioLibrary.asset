@@ -127,6 +127,11 @@ MonoBehaviour:
     - {fileID: 8300000, guid: eaffc08f4216494d9d07da1e9578508d, type: 3}
     pitchRange: {x: 1, y: 1}
     volume: 0.6
+  - key: plane_engine
+    clips:
+    - {fileID: 8300000, guid: 479cfbfaecf54a5a8f59b7c28817bda6, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.7
   voiceLines: []
   propertySounds:
   - type: 0

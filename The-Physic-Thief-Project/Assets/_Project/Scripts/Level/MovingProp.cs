@@ -5,8 +5,8 @@ using PhysicsThief.Properties;
 namespace PhysicsThief.Level
 {
     /// <summary>
-    /// Base of the props that travel around by themselves (toy car, helicopter). The Velocity that the scanner shows and
-    /// copies stays the one set on the PhysicalObject (35 and 50 m/s): really moving that fast they could not be aimed at,
+    /// Base of the props that travel around by themselves (toy car, helicopter, biplane). The Velocity that the scanner shows and
+    /// copies stays the one set on the PhysicalObject (35, 50 and 70 m/s): really moving that fast they could not be aimed at,
     /// so they travel at 'cruiseSpeed' instead. A pasted Velocity speeds them up or slows them down in proportion, a
     /// freezing temperature stops them. While they move the scanner holds on to them, as it does with the birds.
     /// </summary>

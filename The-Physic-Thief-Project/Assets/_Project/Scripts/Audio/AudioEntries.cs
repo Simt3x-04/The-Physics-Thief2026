@@ -33,6 +33,7 @@ namespace PhysicsThief.Audio
         public const string Gate = "gate";
         public const string Plate = "plate";
         public const string WaveWarning = "wave_warning";
+        public const string PlaneEngine = "plane_engine";
     }
 
     [Serializable]

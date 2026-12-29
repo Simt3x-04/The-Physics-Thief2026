@@ -62,6 +62,28 @@ namespace PhysicsThief.Audio
             else Instance.PlaySpatialSFX(fallbackKey, position);
         }
 
+        /// <summary>
+        /// A looping sound that stays on 'parent' until it is destroyed (an engine): full volume up to 'near' meters,
+        /// silent from 'far' on. Null if there is no clip or it is muted in the library.
+        /// </summary>
+        public static AudioSource AttachLoop(string clipKey, Transform parent, float near, float far)
+        {
+            if (Instance == null || !Instance.audioLibrary.TryGetSfx(clipKey, out SfxEntry entry)) return null;
+            AudioClip clip = entry.RandomClip();
+            if (clip == null || entry.Volume <= 0f) return null;
+
+            AudioSource source = Instance.CreateSource(clipKey);
+            source.transform.SetParent(parent, false);
+            source.minDistance = near;
+            source.maxDistance = far;
+            source.spatialBlend = 1f;
+            source.loop = true;
+            source.clip = clip;
+            source.volume = entry.Volume;
+            source.Play();
+            return source;
+        }
+
         public static void SetMusic(MusicTrackId track)
         {
             if (Instance != null) Instance.SetMusicTrack(track);
