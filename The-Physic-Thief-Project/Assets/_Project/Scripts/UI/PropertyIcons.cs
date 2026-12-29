@@ -12,8 +12,9 @@ namespace PhysicsThief.UI
     public static class PropertyIcons
     {
         // Same limits as TemperatureReactor: water freezes at 0 C, metal burns from 70 C.
-        private const float ColdMax = 0f;
-        private const float HotMin = 70f;
+        // PlayerAudio uses them too, so that the sound always matches the picture.
+        public const float ColdMax = 0f;
+        public const float HotMin = 70f;
 
         private const string Folder = "PropertyIcons/Property_";
         private static readonly int TypeCount = Enum.GetValues(typeof(AttributeType)).Length;

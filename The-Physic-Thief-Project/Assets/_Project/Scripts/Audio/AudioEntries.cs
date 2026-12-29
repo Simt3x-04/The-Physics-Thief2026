@@ -9,13 +9,49 @@ namespace PhysicsThief.Audio
 
     public enum PropertyAudioEvent { Scan, Paste, Expire, Reaction }
 
+    /// <summary>The keys used by the scripts. Each one has a row in the AudioLibrary asset, where the clips are assigned.</summary>
+    public static class SfxKeys
+    {
+        public const string Click = "ui_click";
+        public const string Copy = "copy";
+        public const string CopyCold = "copy_cold";
+        public const string CopyHot = "copy_hot";
+        public const string Paste = "paste";
+        public const string Trash = "trash";
+        public const string Expire = "expire";
+        public const string Tick = "tick";
+        public const string PlayerHurt = "player_hurt";
+        public const string PlayerDeath = "player_death";
+        public const string Footstep = "footstep";
+        public const string Jump = "jump";
+        public const string Slide = "slide";
+        public const string Eat = "eat";
+        public const string Heal = "heal";
+        public const string PowerUp = "power_up";
+        public const string EnemyHit = "enemy_hit";
+        public const string EnemyDeath = "enemy_death";
+        public const string Gate = "gate";
+        public const string Plate = "plate";
+        public const string WaveWarning = "wave_warning";
+    }
+
     [Serializable]
     public struct SfxEntry
     {
         public string key;
+        [Tooltip("One is picked at random each time. Empty = no sound.")]
         public AudioClip[] clips;
+        [Tooltip("Random pitch between X and Y. 1 = as recorded.")]
         public Vector2 pitchRange;
+        [Tooltip("0 = muted: the clips stay here for when you want them back.")]
         [Range(0f, 1f)] public float volume;
+
+        public float Volume => volume;
+        // A pitch range left at zero counts as "not set".
+        public float RandomPitch() =>
+            pitchRange.x > 0f && pitchRange.y > 0f ? UnityEngine.Random.Range(pitchRange.x, pitchRange.y) : 1f;
+        public AudioClip RandomClip() =>
+            clips != null && clips.Length > 0 ? clips[UnityEngine.Random.Range(0, clips.Length)] : null;
     }
 
     [Serializable]
@@ -26,6 +62,7 @@ namespace PhysicsThief.Audio
         [TextArea] public string subtitle;
     }
 
+    /// <summary>Optional: a different sound per attribute. An empty clip falls back to the common copy / paste / expire sound.</summary>
     [Serializable]
     public struct PropertySoundEntry
     {
@@ -35,6 +72,20 @@ namespace PhysicsThief.Audio
         public AudioClip expireClip;
         public AudioClip reactionClip;
         public AnimationCurve pitchCurve;
+        [Range(0f, 1f)] public float volume;
+
+        public float Volume => volume;
+
+        public AudioClip ClipFor(PropertyAudioEvent audioEvent)
+        {
+            switch (audioEvent)
+            {
+                case PropertyAudioEvent.Scan: return scanClip;
+                case PropertyAudioEvent.Paste: return pasteClip;
+                case PropertyAudioEvent.Expire: return expireClip;
+                default: return reactionClip;
+            }
+        }
     }
 
     [Serializable]
@@ -42,7 +93,11 @@ namespace PhysicsThief.Audio
     {
         public MusicTrackId track;
         public AudioClip clip;
+        [Range(0f, 1f)] public float volume;
+        [Tooltip("Seconds to fade from the previous track to this one.")]
         public float crossFadeDuration;
         public AudioMixerSnapshot snapshot;
+
+        public float Volume => volume;
     }
 }

@@ -81,6 +81,9 @@ namespace PhysicsThief.Player
         private bool ready;
 
         private PoseState state;
+
+        /// <summary>Where the legs are in the run cycle, 0..1: the left foot lands at 0, the right one at 0.5 (used by PlayerAudio).</summary>
+        public float StepPhase => state.phase;
         private float crouchVel, moveVel, airTimer;
         private Vector3 smoothVelocity;
         private readonly RaycastHit[] hits = new RaycastHit[8];

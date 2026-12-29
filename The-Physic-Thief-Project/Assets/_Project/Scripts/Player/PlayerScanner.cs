@@ -79,6 +79,9 @@ namespace PhysicsThief.Player
         /// <summary>The selected slots were really pasted onto an object (drives the hand animation).</summary>
         public event Action OnPropertyPasted;
 
+        /// <summary>The attribute in the active slot was discarded (X key; not fired if the slot was empty).</summary>
+        public event Action OnPropertyTrashed;
+
         /// <summary>Same moment as OnPropertyPasted, with the object that received the paste (drives the blue outline).</summary>
         public event Action<PhysicalObject> OnPastedOnto;
 
@@ -480,7 +483,11 @@ namespace PhysicsThief.Player
         }
 
         private void HandlePaste() { if (!IsGameFrozen) PasteProperty(); }
-        private void HandleTrash() { if (!IsGameFrozen) inventory.Model.TrashActive(); }
+        private void HandleTrash()
+        {
+            if (!IsGameFrozen && inventory.Model.TrashActive()) OnPropertyTrashed?.Invoke();
+        }
+
         private void HandleScroll(int step) { if (!IsGameFrozen) inventory.Model.CycleActiveSlot(step); }
     }
 }

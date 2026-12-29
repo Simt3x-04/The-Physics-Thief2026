@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 using PhysicsThief.Core;
 using PhysicsThief.Properties;
 using PhysicsThief.Properties.Reactors;
@@ -46,6 +47,9 @@ namespace PhysicsThief.Enemies
         private readonly RaycastHit[] sightHits = new RaycastHit[16];
         private readonly RaycastHit[] probeHits = new RaycastHit[8];
         private float nextAttackTime;
+
+        private const float HitSoundInterval = 0.2f;   // steady damage (hot metal) must not restart the sound at every step
+        private float nextHitSoundTime;
 
         // Stuck detection: progress measured over windows of 'stuckTime' while MoveTowards is called every frame
         private int lastMoveFrame = -10;
@@ -152,6 +156,10 @@ namespace PhysicsThief.Enemies
         {
             if (IsDead) return;
             healthComp.TakeDamage(data.ApplyDamageReduction(amount));
+
+            if (IsDead || Time.time < nextHitSoundTime) return;   // killed: Die has played the death sound
+            nextHitSoundTime = Time.time + HitSoundInterval;
+            AudioManager.PlayClipAt(data.HitSfx, SfxKeys.EnemyHit, transform.position);
         }
 
         // Horizontal speed (falling does not count), rounded so that the scanner shows a clean number.
@@ -357,7 +365,8 @@ namespace PhysicsThief.Enemies
             enabled = false;
             Destroy(gameObject, deathDelay);
             Died?.Invoke(this);
-            // TODO: death sound and effects (EnemyData.DeathSfx / DeathVfx).
+            AudioManager.PlayClipAt(data != null ? data.DeathSfx : null, SfxKeys.EnemyDeath, transform.position);
+            // TODO: death effects (EnemyData.DeathVfx).
         }
 
         /// <summary>

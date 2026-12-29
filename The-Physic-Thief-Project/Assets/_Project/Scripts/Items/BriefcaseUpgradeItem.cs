@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 using PhysicsThief.Core;
 using PhysicsThief.Player;
 
@@ -66,6 +67,7 @@ namespace PhysicsThief.Items
 
             Upgrade(model);
             Notify(UpgradedMessage(model));
+            AudioManager.Play(SfxKeys.PowerUp);
             MarkCollected();
         }
 
