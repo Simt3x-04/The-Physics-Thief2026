@@ -15,12 +15,12 @@ MonoBehaviour:
   displayName: Math Exam
   icon: {fileID: 0}
   prefab: {fileID: 0}
-  maxHP: 200
+  maxHP: 300
   moveSpeed: 5
   damageReduction: 0
   attackDamage: 20
   attackRange: 200
-  attackCooldown: 5
+  attackCooldown: 0.1
   detectionRange: 1000
   loseTargetRange: 1000
   viewAngle: 120
@@ -28,20 +28,35 @@ MonoBehaviour:
   mass: 0.01
   roamRadius: 200
   roamPauseTime: 0
-  turnSpeed: 120
+  turnSpeed: 240
   hitSfx: {fileID: 0}
   deathSfx: {fileID: 0}
   deathVfx: {fileID: 0}
   gradeFivePrefab: {fileID: 2347990613315386760, guid: d93e02a9cafa45d7a457c366e8c04cd5, type: 3}
   gradeFourPrefab: {fileID: 3996893246777491410, guid: b8c2de2d44f1474ebb9046dde63cd3dd, type: 3}
-  gradeFourDamage: 25
-  gradeFiveDamage: 15
+  gradeFourDamage: 16
+  gradeFiveDamage: 12
   phaseTwoHPPercentage: 0.5
   phaseTwoSpeedMult: 1.5
-  attackInterval: 2.5
-  patternCycle: 000000000000000001000000000000000000000002000000
+  attackInterval: 2.6
+  patternCycle: 00000000010000000300000000000000020000000100000003000000
   spreadCountPhaseOne: 3
   spreadCountPhaseTwo: 5
   spreadAngle: 15
   radialCount: 12
   radialSpawnRadius: 1
+  followDistance: 10
+  followSpeed: 4.5
+  strafeSpeed: 3
+  leadPhaseOne: 0.4
+  leadPhaseTwo: 0.7
+  chargeDamage: 15
+  chargeSpeed: 15
+  chargeWindup: 0.75
+  chargeTime: 0.9
+  chargeKnockback: 11
+  helpers:
+  - prefab: {fileID: 793317266667570282, guid: 744bef8498798ad4eb1829e868060c42, type: 3}
+    count: 3
+  - prefab: {fileID: 5526525137119442671, guid: e785cc55f6bac2143a9c35519f1744a1, type: 3}
+    count: 3

@@ -77,7 +77,7 @@ namespace PhysicsThief.Enemies
 
         private void FixedUpdate()
         {
-            if (rb == null || IsDead) return;
+            if (rb == null || IsDead || IsEmerging) return;
             if (IsFrozen || IsPinned)
             {
                 rb.useGravity = true;   // frozen or too heavy: the wings stall and it falls (GDD 4.2)

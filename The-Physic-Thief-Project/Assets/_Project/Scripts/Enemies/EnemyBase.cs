@@ -88,6 +88,32 @@ namespace PhysicsThief.Enemies
         /// </summary>
         public bool IsTrainingDummy { get; private set; }
 
+        /// <summary>
+        /// It always knows where the player is and never gives up, from anywhere on the map: every enemy of a wave.
+        /// The others (tests, enemies placed by hand) still have to see him first.
+        /// </summary>
+        public bool IsHunting { get; private set; }
+
+        /// <summary>Still coming out of the ground (GroundEmergence): it does nothing until it has landed.</summary>
+        public bool IsEmerging { get; internal set; }
+
+        public void Hunt()
+        {
+            if (IsHunting) return;
+            IsHunting = true;
+            Hunters.Add(this);
+        }
+
+        // Kept apart from each other while they run, see ChaseTarget.
+        private static readonly System.Collections.Generic.List<EnemyBase> Hunters = new System.Collections.Generic.List<EnemyBase>();
+        private const float ElbowRoom = 3.2f;
+
+        /// <summary>
+        /// Asks the wave for these enemies around this one. They leave with it when it dies.
+        /// </summary>
+        public event System.Action<EnemyBase, System.Collections.Generic.IReadOnlyList<EnemyBase>> CalledForHelp;
+        protected void CallForHelp(System.Collections.Generic.IReadOnlyList<EnemyBase> prefabs) => CalledForHelp?.Invoke(this, prefabs);
+
         /// <summary>Turns the AI off for good (see IsTrainingDummy). Call it right after spawning the enemy.</summary>
         public void MakeTrainingDummy()
         {
@@ -145,7 +171,7 @@ namespace PhysicsThief.Enemies
         /// <summary>Runs the AI. It pauses while the enemy is frozen or flying with a pasted velocity.</summary>
         protected virtual void Update()
         {
-            if (IsDead) return;
+            if (IsDead || IsEmerging) return;
             if (IsBurning) healthComp.TakeDamage(burnDamagePerSecond * Time.deltaTime);   // fire ignores armor
             if (IsDead || IsFrozen || IsLaunched || IsTrainingDummy) return;
             stateMachine.Tick(this);
@@ -202,6 +228,7 @@ namespace PhysicsThief.Enemies
         public bool TrySpotTarget(){
             AcquireTarget();
             if(target == null) return false;
+            if(IsHunting) return true;
             if(DistanceToTarget() > data.DetectionRange) return false;
 
             Vector3 toTarget = target. position - transform.position;
@@ -249,7 +276,52 @@ namespace PhysicsThief.Enemies
             return true;
         }
 
-        public void MoveTowards(Vector3 destination, float speed){
+        /// <summary>
+        /// Goes after the player, around whatever is in the way (EnemyPathfinder), without piling up with the others.
+        /// Without a pathfinder, or without a way to him, it goes straight.
+        /// </summary>
+        public void ChaseTarget(float speed, bool turn = true)
+        {
+            if (target == null) return;
+            Vector3 point = target.position;
+            EnemyPathfinder paths = EnemyPathfinder.Current;
+            if (IsHunting && paths != null && !paths.TryGetNextPoint(transform.position, target.position, out point)) point = target.position;
+
+            Vector3 way = point - transform.position;
+            way.y = 0f;
+            MoveTowards(transform.position + (way.normalized + AwayFromOthers()).normalized, speed, turn);
+        }
+
+        /// <summary>True if nothing one cannot walk through is between the enemy and the player.</summary>
+        public bool HasFreeWay()
+        {
+            EnemyPathfinder paths = EnemyPathfinder.Current;
+            return target != null && (paths == null || !paths.IsReady || paths.IsLineFree(transform.position, target.position));
+        }
+
+        private Vector3 AwayFromOthers()
+        {
+            Vector3 push = Vector3.zero;
+            for (int i = Hunters.Count - 1; i >= 0; i--)
+            {
+                EnemyBase other = Hunters[i];
+                if (other == null || other.IsDead)
+                {
+                    Hunters.RemoveAt(i);
+                    continue;
+                }
+                if (other == this) continue;
+                Vector3 away = transform.position - other.transform.position;
+                if (Mathf.Abs(away.y) > 2f) continue;       // a hornet over a beetle
+                away.y = 0f;
+                float distance = away.magnitude;
+                if (distance < ElbowRoom && distance > 0.01f) push += away / distance * (1f - distance / ElbowRoom);
+            }
+            return Vector3.ClampMagnitude(push, 0.8f);
+        }
+
+        /// <summary>Walks toward a point. With 'turn' false it keeps looking where it was looking.</summary>
+        public void MoveTowards(Vector3 destination, float speed, bool turn = true){
             if(IsLaunched) return;
             if(IsFrozen || IsPinned){
                 Stop();
@@ -274,7 +346,7 @@ namespace PhysicsThief.Enemies
                 transform.position += dir*speed*Time.deltaTime;
             }
 
-            transform.rotation = Quaternion.LookRotation(dir);   
+            if(turn) transform.rotation = Quaternion.LookRotation(dir);
         }
 
         /// <summary>
@@ -285,12 +357,13 @@ namespace PhysicsThief.Enemies
         private Vector3 AvoidGettingStuck(Vector3 wanted, float speed)
         {
             // A new walk (it was not walking last frame, e.g. after a pause or an attack): start measuring again
-            if (Time.frameCount != lastMoveFrame + 1) RestartStuckWindow();
+            bool alreadyMoved = Time.frameCount == lastMoveFrame;   // twice in this frame: the boss
+            if (Time.frameCount > lastMoveFrame + 1) RestartStuckWindow();
             lastMoveFrame = Time.frameCount;
 
             if (IsDetouring) return detourDirection;
 
-            stuckWindowTimer += Time.deltaTime;
+            if (!alreadyMoved) stuckWindowTimer += Time.deltaTime;
             if (stuckWindowTimer < stuckTime || speed <= 0f) return wanted;
 
             Vector3 moved = transform.position - stuckWindowStart;
@@ -339,7 +412,7 @@ namespace PhysicsThief.Enemies
 
         public void Stop()
         {
-            if (rb != null && !IsLaunched) rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            if (rb != null && !IsLaunched && !rb.isKinematic) rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
         }
 
         public abstract void Attack();
@@ -357,7 +430,7 @@ namespace PhysicsThief.Enemies
 
             stateMachine.ChangeState(null, this);
             StopAllCoroutines();
-            if (rb != null)
+            if (rb != null && !rb.isKinematic)
             {
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
                 rb.useGravity = true;

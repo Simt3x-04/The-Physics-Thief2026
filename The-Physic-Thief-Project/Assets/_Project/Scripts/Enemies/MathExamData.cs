@@ -1,8 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PhysicsThief.Enemies
 {
-    public enum BossAttackPattern {Single, Spread, Radial}
+    public enum BossAttackPattern {Single, Spread, Radial, Charge}
     [CreateAssetMenu(menuName = "Physics Thief/MathExamData", fileName = "MathExamData")]
     public class MathExamData:EnemyData{
         [Header("GradesProjectile")]
@@ -41,6 +42,33 @@ namespace PhysicsThief.Enemies
         [SerializeField] private float followDistance = 14f;
         [Tooltip("Speed (m/s) while following. Gino walks at 7: he can still get away.")]
         [SerializeField] private float followSpeed = 2.5f;
+        [Tooltip("Speed (m/s) at which it circles around the player once it is near enough. 0 = it stands still.")]
+        [SerializeField] private float strafeSpeed;
+
+        [Header("Aim")]
+        [Tooltip("How much it aims ahead of a player who is running: 0 = where he is, 1 = exactly where he will be.")]
+        [Range(0f, 1f)] [SerializeField] private float leadPhaseOne;
+        [Range(0f, 1f)] [SerializeField] private float leadPhaseTwo;
+
+        [Header("Charge Attack")]
+        [SerializeField] private float chargeDamage = 20f;
+        [SerializeField] private float chargeSpeed = 15f;
+        [Tooltip("Seconds it leans back before the charge: the time to get out of the way.")]
+        [SerializeField] private float chargeWindup = 0.75f;
+        [Tooltip("Longest charge, in seconds. It goes straight and stops against the obstacles.")]
+        [SerializeField] private float chargeTime = 0.9f;
+        [SerializeField] private float chargeKnockback = 11f;
+
+        [Header("Phase two: help")]
+        [Tooltip("These come out of the ground around it at the beginning of phase two, and vanish when it dies.")]
+        [SerializeField] private Helpers[] helpers = new Helpers[0];
+
+        [System.Serializable]
+        public struct Helpers
+        {
+            public EnemyBase prefab;
+            [Min(0)] public int count;
+        }
 
         // Grades sent back by the player hurt like thrown objects (Projectile.ReflectedDamage): their Mass and Hardness
         // are on the PhysicalObject of the grade prefabs, not here.
@@ -56,6 +84,31 @@ namespace PhysicsThief.Enemies
         public float FollowDistance => followDistance;
         public float FollowSpeed => followSpeed;
         public float RadialSpawnRadius => radialSpawnRadius;
+        public float StrafeSpeed => strafeSpeed;
+        public float Lead(bool phaseTwo) => phaseTwo ? leadPhaseTwo : leadPhaseOne;
+        public float ChargeDamage => chargeDamage;
+        public float ChargeSpeed => chargeSpeed;
+        public float ChargeWindup => chargeWindup;
+        public float ChargeTime => chargeTime;
+        public float ChargeKnockback => chargeKnockback;
+
+        /// <summary>One entry for each enemy to call, the different kinds in turn.</summary>
+        public List<EnemyBase> HelperPrefabs()
+        {
+            var all = new List<EnemyBase>();
+            bool added = true;
+            for (int round = 0; added; round++)
+            {
+                added = false;
+                foreach (Helpers kind in helpers)
+                {
+                    if (kind.prefab == null || round >= kind.count) continue;
+                    all.Add(kind.prefab);
+                    added = true;
+                }
+            }
+            return all;
+        }
 
         public Projectile GradePrefab(int grade) => grade == 4 ? gradeFourPrefab : gradeFivePrefab;
         public float GradeDamage(int grade) => grade == 4 ? gradeFourDamage : gradeFiveDamage;
@@ -76,6 +129,12 @@ namespace PhysicsThief.Enemies
             followDistance = Mathf.Max(0f, followDistance);
             followSpeed = Mathf.Max(0f, followSpeed);
             radialSpawnRadius = Mathf.Max(0f, radialSpawnRadius);
+            strafeSpeed = Mathf.Max(0f, strafeSpeed);
+            chargeDamage = Mathf.Max(0f, chargeDamage);
+            chargeSpeed = Mathf.Max(0f, chargeSpeed);
+            chargeWindup = Mathf.Max(0f, chargeWindup);
+            chargeTime = Mathf.Max(0f, chargeTime);
+            chargeKnockback = Mathf.Max(0f, chargeKnockback);
         }
     }
 }

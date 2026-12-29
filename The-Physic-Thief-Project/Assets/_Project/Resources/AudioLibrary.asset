@@ -142,6 +142,11 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 993547401f1f497a8cb013d62f4d666e, type: 3}
     pitchRange: {x: 1, y: 1}
     volume: 0.55
+  - key: emerge
+    clips:
+    - {fileID: 8300000, guid: 601436ecbc2d44bc97a91ada96c13a78, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.45
   voiceLines: []
   propertySounds:
   - type: 0

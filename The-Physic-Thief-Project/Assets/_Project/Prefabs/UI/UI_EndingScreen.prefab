@@ -702,8 +702,9 @@ MonoBehaviour:
   endingPanel: {fileID: 2897711430401101493}
   fadeOverlay: {fileID: 4442102468126275668}
   bedroomImage: {fileID: 4394972381783879028}
+  background: {fileID: 21300000, guid: 86292421c3fd4deda2bf7f45e9cb4097, type: 3}
   thanksLabel: {fileID: 0}
   mainMenuButton: {fileID: 200108025229769178}
   audioSource: {fileID: 0}
-  alarmClip: {fileID: 8300000, guid: 6197a90e159b46cdb9d93a22c0dade5d, type: 3}
+  alarmClip: {fileID: 8300000, guid: 263a7300d26e4a7e9b9ba27332d0b485, type: 3}
   fadeDuration: 1

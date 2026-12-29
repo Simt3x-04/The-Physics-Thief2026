@@ -29,6 +29,10 @@ namespace PhysicsThief.Enemies
         [SerializeField] private float loseTargetRange; // >= detectionRange
         [SerializeField] private float viewAngle;
         [SerializeField] private float loseSightTime;
+
+        [Header("Hunting (enemies of a wave)")]
+        [Tooltip("Speed (m/s) while it is coming for the player from far away. 0 = Move Speed.")]
+        [SerializeField] private float huntSpeed;
  
         [Header("Physics")]
         [SerializeField] private float mass;
@@ -60,6 +64,7 @@ namespace PhysicsThief.Enemies
         public float LoseTargetRange => loseTargetRange;
         public float ViewAngle => viewAngle;
         public float LoseSightTime => loseSightTime;
+        public float HuntSpeed => huntSpeed > 0f ? huntSpeed : moveSpeed;
  
         public float Mass => mass;
 
@@ -90,6 +95,7 @@ namespace PhysicsThief.Enemies
             detectionRange = Mathf.Max(0f, detectionRange);
             loseTargetRange = Mathf.Max(detectionRange, loseTargetRange);
  
+            huntSpeed = Mathf.Max(0f, huntSpeed);
             mass = Mathf.Max(0.01f, mass);
  
             roamRadius = Mathf.Max(0.5f, roamRadius);

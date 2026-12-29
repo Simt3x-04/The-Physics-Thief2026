@@ -160,6 +160,13 @@ namespace PhysicsThief.Core
             if (gameState == GameState.Playing) SetState(GameState.GameOver);
         }
 
+        /// <summary>Button "Play again" of the ending screen: a new run at once, without the guide.</summary>
+        public void PlayAgain()
+        {
+            if (gameState != GameState.Ending) return;
+            StartCoroutine(LoadSceneRoutine(SceneManager.GetActiveScene().name, GameState.Playing, allowTutorial: false));
+        }
+
         /// <summary>Button "Snooze and retry" of the death screen.</summary>
         public void Retry()
         {

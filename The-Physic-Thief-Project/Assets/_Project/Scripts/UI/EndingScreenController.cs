@@ -20,7 +20,8 @@ namespace PhysicsThief.UI
     ///                            bug net, school bag. Assign real art when available;
     ///                            a solid-colour placeholder is used when null.)
     ///       ThanksLabel         (TMP_Text – "Thanks for playing")
-    ///       MainMenuButton
+    ///       MainMenuButton     ("Play again" is a copy of it)
+    ///   The picture and the label are taken over by EndingResults, which builds the results of the run in code.
     ///
     /// Audio:
     ///   Assign alarmClip in the Inspector. Missing clip is handled gracefully.
@@ -39,15 +40,14 @@ namespace PhysicsThief.UI
 
         [Header("Content")]
         [SerializeField] private Image    bedroomImage;   // assign bedroom art; placeholder OK
-        [SerializeField] private TMP_Text thanksLabel;    // "Thanks for playing"
-        [Tooltip("Shows the time of the run. If empty, a copy of the Thanks label is created just below it.")]
-        [SerializeField] private TMP_Text timeLabel;
-        [SerializeField] private string timeFormat = "Your time: {0}";
-        [Tooltip("Distance below the Thanks label of the auto-created time label.")]
-        [SerializeField] private float timeLabelOffset = 90f;
+        [Tooltip("The village, blurred and darkened behind everything.")]
+        [SerializeField] private Sprite background;
+        [SerializeField] private TMP_Text thanksLabel;    // its font is used for the results; the label itself is hidden
 
         [Header("Buttons")]
-        [SerializeField] private Button mainMenuButton;
+        [SerializeField] private Button mainMenuButton;   // "Play again" is a copy of this one, beside it
+        [SerializeField] private float buttonsHeight = -372f;
+        [SerializeField] private float buttonsDistance = 224f;   // from the middle of the screen
 
         [Header("Audio")]
         [SerializeField] private AudioSource audioSource;  // optional; can be null
@@ -60,6 +60,8 @@ namespace PhysicsThief.UI
 
         // ───────────────────────────────────────────────────────────────────────
         private Coroutine _fadeRoutine;
+        private EndingResults _results;
+        private Button _playAgainButton;
 
         // ───────────────────────────────────────────────────────────────────────
         private void Awake()
@@ -72,26 +74,34 @@ namespace PhysicsThief.UI
             SetFadeAlpha(0f);
             SetFadeRaycast(false);  // don't intercept clicks until the ending is active
 
-            // No illustration assigned yet: hide the slot instead of showing an empty white box.
-            if (bedroomImage != null) bedroomImage.enabled = bedroomImage.sprite != null;
-
             // The prefab leaves the field empty: find the label by name
             if (thanksLabel == null) thanksLabel = FindLabel("ThanksLabel");
-            if (timeLabel == null) CreateTimeLabel();
+            BuildResults();
         }
 
-        /// <summary>Copies the Thanks label (same font and style) and puts it just below it.</summary>
-        private void CreateTimeLabel()
+        /// <summary>The card with the results (EndingResults) takes the place of the picture and of the label of the prefab.</summary>
+        private void BuildResults()
         {
-            if (thanksLabel == null) return;
-            timeLabel = Instantiate(thanksLabel, thanksLabel.transform.parent);
-            timeLabel.name = "TimeLabel";
-            timeLabel.fontSize = thanksLabel.fontSize * 0.6f;
-            timeLabel.enableAutoSizing = false;
-            RectTransform rect = timeLabel.rectTransform;
-            rect.sizeDelta = new Vector2(rect.sizeDelta.x, 40f);
-            rect.anchoredPosition = thanksLabel.rectTransform.anchoredPosition + Vector2.down * timeLabelOffset;
-            timeLabel.transform.SetSiblingIndex(thanksLabel.transform.GetSiblingIndex() + 1);
+            Sprite scene = bedroomImage != null ? bedroomImage.sprite : null;
+            if (bedroomImage != null) bedroomImage.gameObject.SetActive(false);
+            if (thanksLabel != null) thanksLabel.gameObject.SetActive(false);
+            _results = EndingResults.Create((RectTransform)endingPanel.transform, background, scene,
+                                            thanksLabel != null ? thanksLabel.font : null);
+
+            // Copied here, before the AudioManager gives the buttons their click sound
+            _playAgainButton = Instantiate(mainMenuButton, mainMenuButton.transform.parent);
+            _playAgainButton.name = "PlayAgainButton";
+            TMP_Text label = _playAgainButton.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = "PLAY AGAIN";
+            if (_playAgainButton.targetGraphic != null) _playAgainButton.targetGraphic.color = MenuStyle.AccentAmber;
+            _playAgainButton.onClick.AddListener(OnPlayAgainClicked);
+            PlaceButton(_playAgainButton, -buttonsDistance);
+            PlaceButton(mainMenuButton, buttonsDistance);
+        }
+
+        private void PlaceButton(Button button, float x)
+        {
+            ((RectTransform)button.transform).anchoredPosition = new Vector2(x, buttonsHeight);
         }
 
         private TMP_Text FindLabel(string objectName)
@@ -101,14 +111,12 @@ namespace PhysicsThief.UI
             return null;
         }
 
-        private void UpdateTimeLabel()
+        private void ShowResults()
         {
-            if (timeLabel == null) return;
             GameManager gm = GameManager.Instance;
-            if (gm == null) { timeLabel.gameObject.SetActive(false); return; }
+            if (gm == null) return;
             gm.StopRunTimer();   // in case the ending was reached some other way
-            timeLabel.gameObject.SetActive(true);
-            timeLabel.text = string.Format(timeFormat, GameManager.FormatTime(gm.RunTime));
+            _results.Play(gm.RunTime, RunTimerUI.LastRun, RunTimerUI.IsNewRecord);
         }
 
         private void Start()
@@ -128,6 +136,7 @@ namespace PhysicsThief.UI
         private void OnDestroy()
         {
             mainMenuButton.onClick.RemoveListener(OnMainMenuClicked);
+            if (_playAgainButton != null) _playAgainButton.onClick.RemoveListener(OnPlayAgainClicked);
             if (GameManager.Instance != null)
                 GameManager.Instance.OnGameStateChanged -= OnStateChanged;
         }
@@ -144,7 +153,6 @@ namespace PhysicsThief.UI
             // Time is frozen by GameManager.SetState(Ending).
             // Cursor is also set to visible by GameManager.
             SetFadeRaycast(true);  // now it's intentionally blocking gameplay
-            UpdateTimeLabel();
             if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
             _fadeRoutine = StartCoroutine(FadeInAndShow());
         }
@@ -180,7 +188,8 @@ namespace PhysicsThief.UI
             SetFadeAlpha(backdropAlpha);
 
             endingPanel.SetActive(true);
-            mainMenuButton.Select();
+            ShowResults();      // only now: its animations need an active object
+            _playAgainButton.Select();
             _fadeRoutine = null;
         }
 
@@ -188,10 +197,16 @@ namespace PhysicsThief.UI
         private void OnMainMenuClicked()
         {
             if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
-            _fadeRoutine = StartCoroutine(FadeOutAndLoadMainMenu());
+            _fadeRoutine = StartCoroutine(FadeOutAndLeave(false));
         }
 
-        private IEnumerator FadeOutAndLoadMainMenu()
+        private void OnPlayAgainClicked()
+        {
+            if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
+            _fadeRoutine = StartCoroutine(FadeOutAndLeave(true));
+        }
+
+        private IEnumerator FadeOutAndLeave(bool playAgain)
         {
             endingPanel.SetActive(false);
 
@@ -204,8 +219,13 @@ namespace PhysicsThief.UI
             }
             SetFadeAlpha(1f);
 
-            // LoadMainMenu → SetState(Loading) resets timeScale to 1 inside GameManager.
-            GameManager.Instance?.LoadMainMenu();
+            // Both go through SetState(Loading), which resets timeScale to 1 inside GameManager.
+            GameManager gm = GameManager.Instance;
+            if (gm != null)
+            {
+                if (playAgain) gm.PlayAgain();
+                else gm.LoadMainMenu();
+            }
             _fadeRoutine = null;
         }
 

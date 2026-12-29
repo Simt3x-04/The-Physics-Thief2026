@@ -64,10 +64,23 @@ namespace PhysicsThief.Level
         public int StepCount => steps.Length;
         public bool AllCleared => CurrentStep >= steps.Length;
 
+        /// <summary>Short name of a step for the run timer: the name of its wave, "Boss" for a boss.</summary>
+        public string StepName(int index)
+        {
+            WaveData wave = index >= 0 && index < steps.Length ? steps[index].wave : null;
+            if (wave == null) return "Wave " + (index + 1);
+            foreach (WaveData.SpawnGroup group in wave.Groups)
+                if (group != null && group.enemyPrefab is BossBase) return "Boss";
+            return wave.DisplayName;
+        }
+
         /// <summary>Seconds left of the grace period (0 when there is none).</summary>
         public float GraceTimeLeft { get; private set; }
         /// <summary>Seconds left before the announced wave starts (0 when no wave is being announced).</summary>
         public float WarningTimeLeft { get; private set; }
+
+        /// <summary>Seconds before the next wave starts, its countdown included (0 while a wave is running).</summary>
+        public float TimeToNextWave => GraceTimeLeft > 0f && !AllCleared ? GraceTimeLeft + steps[CurrentStep].warningTime : WarningTimeLeft;
 
         private SlotUpgradeItem[] upgrades = new SlotUpgradeItem[0];
 
@@ -130,17 +143,20 @@ namespace PhysicsThief.Level
         private IEnumerator BreakThenStartStep(float normalPause)
         {
             Step next = steps[CurrentStep];
-            if (next.gracePeriod > 0f)
+            // A pause set on the wave itself counts more than the one of the step, and includes the countdown.
+            bool ownBreak = next.wave != null && next.wave.HasOwnBreak;
+            float grace = ownBreak ? Mathf.Max(0f, next.wave.BreakBefore - next.warningTime) : next.gracePeriod;
+            if (grace > 0f)
             {
-                GraceTimeLeft = next.gracePeriod;
-                while (GraceTimeLeft > 0f && !(next.endGraceWhenUpgradesCollected && AllUpgradesCollected()))
+                GraceTimeLeft = grace;
+                while (GraceTimeLeft > 0f && (ownBreak || !next.endGraceWhenUpgradesCollected || !AllUpgradesCollected()))
                 {
                     yield return null;
                     GraceTimeLeft -= Time.deltaTime;
                 }
                 GraceTimeLeft = 0f;
             }
-            else yield return new WaitForSeconds(normalPause);
+            else if (!ownBreak) yield return new WaitForSeconds(normalPause);
 
             WarningTimeLeft = next.warningTime;
             if (WarningTimeLeft > 0f) SoundHorn();

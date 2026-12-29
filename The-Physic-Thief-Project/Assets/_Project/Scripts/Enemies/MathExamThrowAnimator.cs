@@ -10,6 +10,7 @@ namespace PhysicsThief.Enemies
     ///   Throw : winds up behind the shoulder, whips the arm forward, lets the number go at the fastest point,
     ///           follows through and grabs a new one. The hands take turns.
     ///   Whirl : (radial attack) stretches both arms and turns once on itself, letting the numbers go all around.
+    ///   Charge: leans back trembling, then rushes forward with the arms wide open.
     /// It decides only WHEN and FROM WHERE a number leaves the hand: MathExamMiniBoss creates the projectile.
     /// The arms are rubber-hose tubes: a chain of bones laid along a curve from the shoulder to the hand.
     /// It moves only the bones of the model, never the AI, the collider or the physics.
@@ -106,6 +107,7 @@ namespace PhysicsThief.Enemies
         private float whirl = -1f;             // time inside the radial attack, negative = not whirling
         private int whirlCount, whirlDone;
         private float hover, limp;
+        private float chargeLean, chargeArms;  // smoothed
 
         private readonly List<Flight> flights = new List<Flight>();
         private struct Flight { public Transform visual; public Quaternion from, to; public float t; }
@@ -201,13 +203,18 @@ namespace PhysicsThief.Enemies
             Advance(left, dt * speed);
             StartQueued(dt * speed);
             float yaw = AdvanceWhirl(dt * speed, out float spread);
+            float windup = boss.ChargeWindup01;
+            float ease = 1f - Mathf.Exp(-14f * dt);
+            chargeLean = Mathf.Lerp(chargeLean, boss.IsRushing ? 34f : -24f * Smooth(windup * 1.6f), ease);
+            chargeArms = Mathf.Lerp(chargeArms, boss.IsRushing ? 1f : 0.55f * windup, ease);
+            spread = Mathf.Max(spread, chargeArms);
 
             // Body: turns and leans with the arms
             BodySwing(right, out float twistR, out float leanR);
             BodySwing(left, out float twistL, out float leanL);
             float alive = 1f - limp;
             float turn = (twistR - twistL) * twist + yaw;
-            float pitch = (leanR + leanL) * lean + limp * 14f;
+            float pitch = (leanR + leanL) * lean + limp * 14f + chargeLean + windup * 2.5f * Mathf.Sin(hover * 60f);
             float sway = Mathf.Sin(hover * 1.9f) * alive;
             Vector3 bob = Vector3.up * (Mathf.Sin(hover * 2.6f) * hoverHeight * alive);
             Quaternion frame = Quaternion.Euler(pitch, turn, sway * 1.6f);

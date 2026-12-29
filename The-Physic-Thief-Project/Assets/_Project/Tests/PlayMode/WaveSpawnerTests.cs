@@ -491,4 +491,34 @@ public class WaveSpawnerTests
 
         Assert.AreEqual(5, spawner.AliveCount, "With only 2 points, all 5 enemies should still spawn");
     }
+
+    // ------------------------------------------------------------------
+    // 15. A wave that spawns together ignores the cap and appears within a few seconds around the player, well spaced
+    // ------------------------------------------------------------------
+    [UnityTest]
+    public IEnumerator Wave_SpawnTogether_AppearsAroundThePlayer_WellSpaced()
+    {
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ground.transform.position = new Vector3(0f, -0.5f, 0f);
+        ground.transform.localScale = new Vector3(120f, 1f, 120f);
+        spawned.Add(ground);
+
+        var spawner = DefaultSpawner();
+        var wave = CreateWave(2, Group(EnemyPrefab(), 3, 5f), Group(EnemyPrefab(), 3, 0f, 5f));
+        SetField(wave, "spawnTogether", true);
+
+        Assert.IsTrue(spawner.StartWave(wave));
+        float limit = Time.time + 8f;
+        while (spawner.IsSpawning && Time.time < limit) yield return null;
+
+        Assert.AreEqual(6, spawner.AliveCount, "The whole wave should appear, whatever its cap and its times");
+        foreach (EnemyBase enemy in spawner.AliveEnemies)
+        {
+            Assert.IsTrue(enemy.IsHunting, "The enemies of a wave always hunt the player");
+            Assert.Greater(Vector3.Distance(enemy.transform.position, player.transform.position), 4f, "Too close to the player");
+            foreach (EnemyBase other in spawner.AliveEnemies)
+                if (other != enemy)
+                    Assert.Greater(Vector3.Distance(enemy.transform.position, other.transform.position), 2f, "Too close to each other");
+        }
+    }
 }
