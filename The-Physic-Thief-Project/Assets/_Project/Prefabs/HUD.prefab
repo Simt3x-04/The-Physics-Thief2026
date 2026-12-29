@@ -4001,6 +4001,7 @@ GameObject:
   - component: {fileID: 8809317198776734136}
   - component: {fileID: 8785478276551721417}
   - component: {fileID: 1306383724856289470}
+  - component: {fileID: 2874610395827164530}
   m_Layer: 5
   m_Name: Crosshair
   m_TagString: Untagged
@@ -4042,7 +4043,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6225299694128843582}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -4065,6 +4066,25 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &2874610395827164530
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6225299694128843582}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50287afb1f42411d8ad1a962bf66bfec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.UI.CrosshairView
+  dotPicture: {fileID: 2800000, guid: e2dbd20a7d3b4b0c914e147532d7f7aa, type: 3}
+  ringPicture: {fileID: 2800000, guid: 60e1d54d153c4fe6b8a781589bb8dc67, type: 3}
+  bracketsPicture: {fileID: 2800000, guid: 89a84d71269f420aae1151d44a3339b4, type: 3}
+  size: 1
+  idleColor: {r: 1, g: 1, b: 1, a: 0.95}
+  scanColor: {r: 0.6, g: 0.92, b: 1, a: 1}
+  speed: 16
 --- !u!1 &6246890771086322788
 GameObject:
   m_ObjectHideFlags: 0

@@ -64,6 +64,9 @@ namespace PhysicsThief.Player
         public PhysicalObject CurrentTarget { get; private set; }
         public bool IsAiming => aimTarget != null;
 
+        /// <summary>Right click is held and the scanner is looking for something to read (false in menus and while aiming).</summary>
+        public bool IsScanning => input != null && input.ScanHeld && !IsAiming && !IsGameFrozen;
+
         /// <summary>The object waiting for a Velocity paste while the left click is held (null otherwise).</summary>
         public PhysicalObject AimTarget => aimTarget;
 
