@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 
 namespace PhysicsThief.Level
 {
@@ -26,6 +27,12 @@ namespace PhysicsThief.Level
         [Tooltip("How much it leans into a turn, in degrees.")]
         [SerializeField] private float turnLean = 12f;
 
+        [Header("Motor sound")]
+        [Tooltip("Full volume up to this distance, in meters. The clip and its volume are in the AudioLibrary (helicopter).")]
+        [SerializeField, Min(0.1f)] private float soundNear = 5f;
+        [Tooltip("Silent from this distance on, in meters.")]
+        [SerializeField, Min(1f)] private float soundFar = 18f;
+
         private const int RouteAttempts = 12;
         private const float ShortestRoute = 4f;
         private const float RouteEndMargin = 1f;    // room to turn around where a route stops in front of something
@@ -46,6 +53,7 @@ namespace PhysicsThief.Level
         private float yaw;
         private float lean;
         private float bank;
+        private MotorSound motor;
 
         private void Start()
         {
@@ -53,7 +61,11 @@ namespace PhysicsThief.Level
             homeGround = GroundHeight(home, home.y);
             yaw = transform.eulerAngles.y;
             ChooseWaypoint();
+            motor = new MotorSound(SfxKeys.Helicopter, transform, soundNear, soundFar);
         }
+
+        // The rotor also turns while it hovers: only the cold stops it.
+        private void Update() => motor.Update(!IsFrozen, Effort);
 
         private void FixedUpdate()
         {

@@ -131,7 +131,17 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 479cfbfaecf54a5a8f59b7c28817bda6, type: 3}
     pitchRange: {x: 1, y: 1}
-    volume: 0.7
+    volume: 0.45
+  - key: helicopter
+    clips:
+    - {fileID: 8300000, guid: 376e8d4ced4d459caca571f94b69e895, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.5
+  - key: toy_car
+    clips:
+    - {fileID: 8300000, guid: 993547401f1f497a8cb013d62f4d666e, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.55
   voiceLines: []
   propertySounds:
   - type: 0

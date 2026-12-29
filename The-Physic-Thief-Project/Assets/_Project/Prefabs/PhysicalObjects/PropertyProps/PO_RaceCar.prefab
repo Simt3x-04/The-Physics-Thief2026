@@ -249,11 +249,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 3170264518822904611}
   m_SourcePrefab: {fileID: 100100000, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
---- !u!4 &6445763520541754964 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7092868556866568492, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
-  m_PrefabInstance: {fileID: 4259593370470565752}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &5700969464567913443 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
@@ -282,3 +277,10 @@ MonoBehaviour:
   knockbackSpeed: 10
   knockbackLift: 5
   hitCooldown: 1
+  soundNear: 2
+  soundFar: 11
+--- !u!4 &6445763520541754964 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7092868556866568492, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
+  m_PrefabInstance: {fileID: 4259593370470565752}
+  m_PrefabAsset: {fileID: 0}

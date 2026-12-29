@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 using PhysicsThief.Player;
 
 namespace PhysicsThief.Level
@@ -27,6 +28,12 @@ namespace PhysicsThief.Level
         [Tooltip("Seconds before it can hurt him again.")]
         [SerializeField, Min(0f)] private float hitCooldown = 1f;
 
+        [Header("Motor sound")]
+        [Tooltip("Full volume up to this distance, in meters. The clip and its volume are in the AudioLibrary (toy_car).")]
+        [SerializeField, Min(0.1f)] private float soundNear = 2f;
+        [Tooltip("Silent from this distance on, in meters.")]
+        [SerializeField, Min(1f)] private float soundFar = 9f;
+
         private const float AxleDistance = 1.3f;    // from the middle of the car to its axles
         private const float HitMargin = 0.08f;      // Gino is hit just before the car touches him, never from inside it
         private const float MinHitSpeed = 1f;       // slower than this it only pushes
@@ -38,6 +45,7 @@ namespace PhysicsThief.Level
         private float heightAboveGround;
         private float angle;
         private float nextHitTime;
+        private MotorSound motor;
 
         private float Direction => clockwise ? -1f : 1f;
 
@@ -52,7 +60,10 @@ namespace PhysicsThief.Level
             angle = Mathf.Atan2(-heading.x, heading.z);
             GetPose(angle, out Vector3 position, out Quaternion rotation, out _);
             transform.SetPositionAndRotation(position, rotation);
+            motor = new MotorSound(SfxKeys.ToyCar, transform, soundNear, soundFar);
         }
+
+        private void Update() => motor.Update(!IsFrozen, Effort);
 
         private void FixedUpdate()
         {

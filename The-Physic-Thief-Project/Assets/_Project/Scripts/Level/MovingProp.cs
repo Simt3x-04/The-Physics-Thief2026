@@ -35,6 +35,9 @@ namespace PhysicsThief.Level
         /// <summary>Hard to keep under the crosshair only while it moves.</summary>
         public bool IsSlippery => Speed > 0.5f;
 
+        /// <summary>Current speed compared with its own: 1 = as usual, 0 = still.</summary>
+        protected float Effort => cruiseSpeed > 0f ? Speed / cruiseSpeed : 0f;
+
         protected bool IsFrozen =>
             physObj.HasOverride(AttributeType.Temperature) && physObj.GetValue(AttributeType.Temperature) <= freezeTemperature;
 

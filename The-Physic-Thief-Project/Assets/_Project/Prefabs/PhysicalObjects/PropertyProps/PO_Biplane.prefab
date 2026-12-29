@@ -145,7 +145,7 @@ MonoBehaviour:
   propellerName: Propeller
   propellerSpeed: 11
   soundNear: 12
-  soundFar: 160
+  soundFar: 140
   smokePoint: {x: 0, y: -0.1, z: -2.4}
 --- !u!1001 &272855936451684045
 PrefabInstance:
