@@ -43,10 +43,11 @@ namespace PhysicsThief.Audio
         public AudioClip[] clips;
         [Tooltip("Random pitch between X and Y. 1 = as recorded.")]
         public Vector2 pitchRange;
+        [Tooltip("0 = muted: the clips stay here for when you want them back.")]
         [Range(0f, 1f)] public float volume;
 
-        // Rows added by hand in the Inspector start with every number at zero: zero counts as "not set".
-        public float Volume => volume > 0f ? volume : 1f;
+        public float Volume => volume;
+        // A pitch range left at zero counts as "not set".
         public float RandomPitch() =>
             pitchRange.x > 0f && pitchRange.y > 0f ? UnityEngine.Random.Range(pitchRange.x, pitchRange.y) : 1f;
         public AudioClip RandomClip() =>
@@ -73,7 +74,7 @@ namespace PhysicsThief.Audio
         public AnimationCurve pitchCurve;
         [Range(0f, 1f)] public float volume;
 
-        public float Volume => volume > 0f ? volume : 1f;
+        public float Volume => volume;
 
         public AudioClip ClipFor(PropertyAudioEvent audioEvent)
         {
@@ -97,6 +98,6 @@ namespace PhysicsThief.Audio
         public float crossFadeDuration;
         public AudioMixerSnapshot snapshot;
 
-        public float Volume => volume > 0f ? volume : 1f;
+        public float Volume => volume;
     }
 }

@@ -73,7 +73,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: cd5999fc872a49b28cd3dc7771f3f91c, type: 3}
     - {fileID: 8300000, guid: 4a0df20e17144b43a4362841199dd70f, type: 3}
     pitchRange: {x: 0.93, y: 1.07}
-    volume: 0.28
+    volume: 0
   - key: jump
     clips:
     - {fileID: 8300000, guid: 2cdd0d617e774a868d76ca99165dd8f9, type: 3}
@@ -134,44 +134,74 @@ MonoBehaviour:
     pasteClip: {fileID: 0}
     expireClip: {fileID: 0}
     reactionClip: {fileID: 0}
+    pitchCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
     volume: 0.9
   - type: 1
     scanClip: {fileID: 8300000, guid: eec08c80b77c463cb9310126ece5f06e, type: 3}
     pasteClip: {fileID: 0}
     expireClip: {fileID: 0}
     reactionClip: {fileID: 0}
+    pitchCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
     volume: 0.75
   - type: 2
     scanClip: {fileID: 8300000, guid: 260ff1b2a1944619aa776db44a4d860c, type: 3}
     pasteClip: {fileID: 0}
     expireClip: {fileID: 0}
     reactionClip: {fileID: 0}
+    pitchCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
     volume: 0.8
   - type: 3
     scanClip: {fileID: 8300000, guid: 90b2cf7497254226b7bde56a4480bf9c, type: 3}
     pasteClip: {fileID: 0}
     expireClip: {fileID: 0}
     reactionClip: {fileID: 0}
+    pitchCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
     volume: 0.8
   - type: 4
     scanClip: {fileID: 8300000, guid: 865e3985be2d465b83c6088e1ec0ef64, type: 3}
     pasteClip: {fileID: 0}
     expireClip: {fileID: 0}
     reactionClip: {fileID: 0}
+    pitchCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
     volume: 0.7
   musicTracks:
   - track: 1
-    clip: {fileID: 0}
-    volume: 0.5
+    clip: {fileID: 8300000, guid: 1973742d4c344f238a33375e26945b19, type: 3}
+    volume: 0.45
     crossFadeDuration: 1.5
     snapshot: {fileID: 0}
   - track: 2
-    clip: {fileID: 0}
-    volume: 0.5
+    clip: {fileID: 8300000, guid: 82411836950f46e58ee6ccd5e3c78f22, type: 3}
+    volume: 0.4
     crossFadeDuration: 1.5
     snapshot: {fileID: 0}
   - track: 3
-    clip: {fileID: 0}
-    volume: 0.5
-    crossFadeDuration: 1.5
+    clip: {fileID: 8300000, guid: 41b11e57f55b40d794475c47c175a70b, type: 3}
+    volume: 0.55
+    crossFadeDuration: 0.6
     snapshot: {fileID: 0}

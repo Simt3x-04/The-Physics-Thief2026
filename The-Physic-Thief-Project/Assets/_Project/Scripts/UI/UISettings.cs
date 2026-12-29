@@ -4,11 +4,12 @@ using UnityEngine;
 namespace PhysicsThief.UI
 {
     /// <summary>
-    /// Shared settings store: master volume and mouse-sensitivity.
+    /// Shared settings store: master volume, music volume and mouse-sensitivity.
     /// Persisted via PlayerPrefs; apply immediately on change.
     ///
     /// Defaults:
     ///   MasterVolume  : 0.8  (range 0..1)
+    ///   MusicVolume   : 0.8  (range 0..1, music only, on top of the master)
     ///   MouseSensitivity: 1.0 (range 0.1..10)
     ///
     /// ADAPTER CONTRACT FOR PLAYERCONTROLLER OWNER
@@ -27,6 +28,7 @@ namespace PhysicsThief.UI
     {
         // ---------- PlayerPrefs keys ----------
         private const string KeyVolume      = "MasterVolume";
+        private const string KeyMusicVolume = "MusicVolume";
         private const string KeySensitivity = "MouseSensitivity";
 
         // ---------- defaults / ranges ----------
@@ -42,11 +44,15 @@ namespace PhysicsThief.UI
         /// <summary>Fired whenever master volume changes; value is 0..1.</summary>
         public static event Action<float> OnVolumeChanged;
 
+        /// <summary>Fired whenever music volume changes; value is 0..1 (used by AudioManager).</summary>
+        public static event Action<float> OnMusicVolumeChanged;
+
         /// <summary>Fired whenever mouse sensitivity changes; value is 0.1..10.</summary>
         public static event Action<float> OnSensitivityChanged;
 
         // ---------- properties (lazy-load from PlayerPrefs) ----------
         private static float? _volume;
+        private static float? _musicVolume;
         private static float? _sensitivity;
 
         public static float MasterVolume
@@ -64,6 +70,23 @@ namespace PhysicsThief.UI
                 PlayerPrefs.SetFloat(KeyVolume, clamped);
                 OnVolumeChanged?.Invoke(clamped);
                 ApplyVolume(clamped);
+            }
+        }
+
+        public static float MusicVolume
+        {
+            get
+            {
+                if (_musicVolume == null)
+                    _musicVolume = Mathf.Clamp(PlayerPrefs.GetFloat(KeyMusicVolume, DefaultVolume), MinVolume, MaxVolume);
+                return _musicVolume.Value;
+            }
+            set
+            {
+                float clamped = Mathf.Clamp(value, MinVolume, MaxVolume);
+                _musicVolume = clamped;
+                PlayerPrefs.SetFloat(KeyMusicVolume, clamped);
+                OnMusicVolumeChanged?.Invoke(clamped);
             }
         }
 
@@ -88,8 +111,10 @@ namespace PhysicsThief.UI
         public static void Apply()
         {
             _volume      = null;  // force re-read from PlayerPrefs
+            _musicVolume = null;
             _sensitivity = null;
             ApplyVolume(MasterVolume);
+            OnMusicVolumeChanged?.Invoke(MusicVolume);
             OnSensitivityChanged?.Invoke(MouseSensitivity);
         }
 

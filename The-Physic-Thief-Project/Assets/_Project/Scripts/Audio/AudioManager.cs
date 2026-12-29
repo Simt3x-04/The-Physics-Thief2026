@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using PhysicsThief.Core;
 using PhysicsThief.Player;
 using PhysicsThief.Properties;
+using PhysicsThief.UI;
 
 namespace PhysicsThief.Audio
 {
@@ -14,7 +15,7 @@ namespace PhysicsThief.Audio
     /// contain it. In every scene it adds the click sound to the buttons and a PlayerAudio to the player.
     /// Other scripts use the static helpers (Play, PlayAt, PlayClipAt, SetMusic): they do nothing without a manager,
     /// and a sound without a clip is simply silent.
-    /// The master volume is the one of UISettings (AudioListener.volume).
+    /// The master volume is the one of UISettings (AudioListener.volume); the music also follows UISettings.MusicVolume.
     /// </summary>
     public class AudioManager : Singleton<AudioManager>
     {
@@ -31,8 +32,8 @@ namespace PhysicsThief.Audio
         [SerializeField] private AudioLibrarySO audioLibrary;
 
         private AudioSource voiceSource;
-        private AudioSource musicSourceA;
-        private AudioSource musicSourceB;
+        private readonly AudioSource[] musicSources = new AudioSource[2];   // two, to fade from one track to the other
+        private readonly float[] musicLevels = new float[2];                // their volumes before the player's setting
         private AudioSource[] effectSources;
         private int nextEffect;
 
@@ -87,10 +88,12 @@ namespace PhysicsThief.Audio
             }
 
             voiceSource = CreateSource("Voice");
-            musicSourceA = CreateSource("Music A");
-            musicSourceB = CreateSource("Music B");
-            musicSourceA.loop = musicSourceB.loop = true;
-            musicSourceA.volume = musicSourceB.volume = 0f;
+            for (int i = 0; i < musicSources.Length; i++)
+            {
+                musicSources[i] = CreateSource("Music " + i);
+                musicSources[i].loop = true;
+                SetMusicLevel(i, 0f);
+            }
 
             effectSources = new AudioSource[EffectSources];
             for (int i = 0; i < effectSources.Length; i++) effectSources[i] = CreateSource("Effect " + i);
@@ -112,6 +115,7 @@ namespace PhysicsThief.Audio
         private void Start()
         {
             SceneManager.sceneLoaded += HandleSceneLoaded;
+            UISettings.OnMusicVolumeChanged += HandleMusicVolume;
             SetUpScene();
 
             bool inMenu = GameManager.Instance != null && GameManager.Instance.State == GameState.MainMenu;
@@ -121,6 +125,7 @@ namespace PhysicsThief.Audio
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
+            UISettings.OnMusicVolumeChanged -= HandleMusicVolume;
             if (subscribedTo != null) subscribedTo.OnGameStateChanged -= HandleGameState;
         }
 
@@ -211,7 +216,7 @@ namespace PhysicsThief.Audio
 
         private void PlayClip(AudioClip clip, float volume, float pitch, Vector3? position)
         {
-            if (clip == null) return;
+            if (clip == null || volume <= 0f) return;   // no clip yet, or muted in the library
             if (position.HasValue && Time.timeSinceLevelLoad < SettleTime) return;
 
             AudioSource source = NextEffectSource();
@@ -254,31 +259,42 @@ namespace PhysicsThief.Audio
         private IEnumerator CrossFadeRoutine(MusicTrackEntry next)
         {
             // If a fade was interrupted both sources are playing: the quieter one is replaced.
-            bool aIsLouder = musicSourceA.volume >= musicSourceB.volume;
-            AudioSource from = aIsLouder ? musicSourceA : musicSourceB;
-            AudioSource to = aIsLouder ? musicSourceB : musicSourceA;
+            int from = musicLevels[0] >= musicLevels[1] ? 0 : 1;
+            int to = 1 - from;
 
             float duration = next.crossFadeDuration > 0f ? next.crossFadeDuration : DefaultFade;
-            float fromVolume = from.volume;
-            float toVolume = next.clip != null ? next.Volume : 0f;
+            float fromLevel = musicLevels[from];
+            float toLevel = next.clip != null ? next.Volume : 0f;
 
-            to.Stop();
-            to.volume = 0f;
-            to.clip = next.clip;
-            if (next.clip != null) to.Play();
+            musicSources[to].Stop();
+            SetMusicLevel(to, 0f);
+            musicSources[to].clip = next.clip;
+            if (next.clip != null) musicSources[to].Play();
             if (next.snapshot != null) next.snapshot.TransitionTo(duration);
 
             for (float t = 0f; t < duration; t += Mathf.Min(Time.unscaledDeltaTime, MaxFadeStep))
             {
-                from.volume = Mathf.Lerp(fromVolume, 0f, t / duration);
-                to.volume = Mathf.Lerp(0f, toVolume, t / duration);
+                SetMusicLevel(from, Mathf.Lerp(fromLevel, 0f, t / duration));
+                SetMusicLevel(to, Mathf.Lerp(0f, toLevel, t / duration));
                 yield return null;
             }
 
-            from.Stop();
-            from.volume = 0f;
-            to.volume = toVolume;
+            musicSources[from].Stop();
+            SetMusicLevel(from, 0f);
+            SetMusicLevel(to, toLevel);
             crossFade = null;
+        }
+
+        private void SetMusicLevel(int index, float level)
+        {
+            musicLevels[index] = level;
+            musicSources[index].volume = level * UISettings.MusicVolume;
+        }
+
+        /// <summary>The slider of the Options panel has moved: heard at once, also in the middle of a fade.</summary>
+        private void HandleMusicVolume(float value)
+        {
+            for (int i = 0; i < musicSources.Length; i++) SetMusicLevel(i, musicLevels[i]);
         }
     }
 }
