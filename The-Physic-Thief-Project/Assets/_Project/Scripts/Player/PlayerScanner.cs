@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using PhysicsThief.Core;
 using PhysicsThief.Properties;
@@ -12,6 +13,7 @@ namespace PhysicsThief.Player
     /// so one scan cannot fill several slots with the same value, e.g. the campfire's Temperature.
     /// When the selected slots include Velocity, pasting becomes "hold and release": hold the left click on the
     /// object, aim at where it should go, release to launch it there. It talks to the HUD only through events.
+    /// A paste empties the slots at once, but it acts on the object when its light gets there (see PasteVisual).
     /// </summary>
     public class PlayerScanner : MonoBehaviour
     {
@@ -88,6 +90,25 @@ namespace PhysicsThief.Player
         /// <summary>Same moment as OnPropertyPasted, with the object that received the paste (drives the blue outline).</summary>
         public event Action<PhysicalObject> OnPastedOnto;
 
+        /// <summary>
+        /// Shows a paste (the light that goes from the hands to the object) and returns the seconds until it reaches the
+        /// object: the properties act then. 'launched' = a Velocity that was aimed. Nobody shows it: they act at once.
+        /// </summary>
+        public Func<PhysicalObject, IReadOnlyList<PropertyValue>, bool, float> PasteVisual { get; set; }
+
+        /// <summary>Properties on their way to an object.</summary>
+        private class Delivery
+        {
+            public PhysicalObject target;
+            public List<PropertyValue> properties;
+            public Vector3 direction;
+            public float duration;
+            public float timeLeft;
+            public bool launched;
+        }
+
+        private readonly List<Delivery> deliveries = new List<Delivery>();
+
         /// <summary>While aiming a velocity: object position and the point it will be launched towards.</summary>
         public event Action<Vector3, Vector3> OnAimUpdated;
         public event Action OnAimEnded;
@@ -122,6 +143,7 @@ namespace PhysicsThief.Player
         private void Update()
         {
             if (IsGameFrozen) return;   // no scanning and no aim release while a menu is up
+            UpdateDeliveries();
 
             PhysicalObject found = null;
             if (input.ScanHeld && !IsAiming)
@@ -353,31 +375,66 @@ namespace PhysicsThief.Player
                 OnMessage?.Invoke("Aim where it should go, then release to launch");
                 return true;
             }
-            return ApplySelected(target, Vector3.zero);
+            return ApplySelected(target, Vector3.zero, false);
         }
 
-        /// <summary>Consumes the selected slots (or the active one) and applies them to the target.</summary>
-        private bool ApplySelected(PhysicalObject target, Vector3 launchDirection)
+        /// <summary>Consumes the selected slots (or the active one) and sends them to the target.</summary>
+        private bool ApplySelected(PhysicalObject target, Vector3 launchDirection, bool launched)
         {
             var taken = inventory.Model.ConsumeSelected();
             if (taken.Count == 0)
             {
+                if (launched) EndVelocityAim(target);   // the slot was trashed while aiming
                 OnMessage?.Invoke("Nothing to paste - copy an attribute first");
                 return false;
             }
 
-            foreach (PropertyValue property in taken)
+            var delivery = new Delivery
             {
-                target.ApplyProperty(property.type, property.value, inventory.Model.PropertyDuration, launchDirection);
-            }
+                target = target,
+                properties = taken,
+                direction = launchDirection,
+                duration = inventory.Model.PropertyDuration,
+                launched = launched
+            };
+            if (PasteVisual != null) delivery.timeLeft = PasteVisual(target, taken, launched);
+            if (delivery.timeLeft > 0f) deliveries.Add(delivery);
+            else Deliver(delivery);
+
             OnPropertyPasted?.Invoke();
             OnPastedOnto?.Invoke(target);
             return true;
         }
 
-        /// <summary>True if the slots that the next paste would use hold a Velocity.</summary>
-        private bool SelectionContainsVelocity()
+        private void UpdateDeliveries()
         {
+            for (int i = deliveries.Count - 1; i >= 0; i--)
+            {
+                Delivery delivery = deliveries[i];
+                delivery.timeLeft -= Time.deltaTime;
+                if (delivery.timeLeft > 0f) continue;
+                deliveries.RemoveAt(i);
+                Deliver(delivery);
+            }
+        }
+
+        /// <summary>The light has reached the object: now the properties act on it.</summary>
+        private static void Deliver(Delivery delivery)
+        {
+            if (delivery.target == null) return;   // destroyed meanwhile
+            if (delivery.launched) EndVelocityAim(delivery.target);
+            foreach (PropertyValue property in delivery.properties)
+            {
+                delivery.target.ApplyProperty(property.type, property.value, delivery.duration, delivery.direction);
+            }
+        }
+
+        private bool SelectionContainsVelocity() => SelectedAttributes().Contains(AttributeType.Velocity);
+
+        /// <summary>The attributes that the next paste would use: those in the selected slots, or in the active one.</summary>
+        public List<AttributeType> SelectedAttributes()
+        {
+            var result = new List<AttributeType>();
             BriefcaseModel model = inventory.Model;
 
             bool anySelected = false;
@@ -392,9 +449,9 @@ namespace PhysicsThief.Player
                 if (!used) continue;
 
                 PropertyValue? slot = model.GetSlot(i);
-                if (slot.HasValue && slot.Value.type == AttributeType.Velocity) return true;
+                if (slot.HasValue) result.Add(slot.Value.type);
             }
-            return false;
+            return result;
         }
 
         // ---------- velocity aiming (hold and release) ----------
@@ -416,9 +473,11 @@ namespace PhysicsThief.Player
                 Vector3 direction = aimPoint - objectPosition;
                 if (direction.sqrMagnitude < 0.0001f) direction = rayOrigin.forward;
 
+                // An object that was stopped for the aim (a projectile) stays still until the velocity gets to it.
                 PhysicalObject target = aimTarget;
-                EndAim();
-                ApplySelected(target, direction.normalized);
+                aimTarget = null;
+                OnAimEnded?.Invoke();
+                ApplySelected(target, direction.normalized, true);
             }
         }
 
@@ -459,9 +518,14 @@ namespace PhysicsThief.Player
         {
             PhysicalObject released = aimTarget;
             aimTarget = null;
+            EndVelocityAim(released);
+            OnAimEnded?.Invoke();
+        }
+
+        private static void EndVelocityAim(PhysicalObject released)
+        {
             // Unity's null check: a target destroyed while aiming is not told anything.
             if (released != null && released.TryGetComponent(out IVelocityAimTarget aimed)) aimed.OnVelocityAimEnded();
-            OnAimEnded?.Invoke();
         }
 
         // ---------- input ----------
