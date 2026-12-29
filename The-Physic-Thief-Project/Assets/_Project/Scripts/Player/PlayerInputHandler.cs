@@ -30,9 +30,6 @@ namespace PhysicsThief.Player
         /// <summary>Buttons 1-5: index 0-4.</summary>
         public event Action<int> NumberPressed;
 
-        /// <summary>Wheel: -1 (up, previous slot) o +1 (down, next slot).</summary>
-        public event Action<int> ScrollStepped;
-
         private void Update()
         {
             Keyboard kb = Keyboard.current;
@@ -64,9 +61,6 @@ namespace PhysicsThief.Player
                 PasteHeld = mouse.leftButton.isPressed;
 
                 if (mouse.leftButton.wasPressedThisFrame) PastePressed?.Invoke();
-
-                float scroll = mouse.scroll.ReadValue().y;
-                if (scroll != 0f) ScrollStepped?.Invoke(scroll > 0f ? -1 : 1);
             }
         }
     }

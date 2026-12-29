@@ -16,6 +16,8 @@ namespace PhysicsThief.Player
     /// Briefcase rules (GDD 3.4–3.5) implemented in pure C#: no `MonoBehaviour` dependencies, ensuring testability.
     /// - Fixed slots: an item is placed into the FIRST available slot; if none are free, it is REJECTED.
     /// - Removing an item leaves its slot empty (gaps are permitted).
+    /// - A slot is either selected or not: a paste uses every selected slot. Only full slots can be selected,
+    ///   and only one for each attribute: an object cannot take two different masses at once.
     /// - Attributes are unlocked during gameplay (starting with: Mass, Velocity, Hardness).
     /// </summary>
     public class BriefcaseModel
@@ -30,7 +32,6 @@ namespace PhysicsThief.Player
 
         public int UnlockedSlots { get; private set; }
         public float PropertyDuration { get; private set; } = BaseDuration;
-        public int ActiveSlotIndex { get; private set; }
 
         /// <summary>Triggered by any change (slot, selection, unlocks, duration).</summary>
         public event Action Changed;
@@ -87,6 +88,27 @@ namespace PhysicsThief.Player
             return IsSlotUnlocked(index) && selected[index];
         }
 
+        /// <summary>True if the next paste has something to use.</summary>
+        public bool HasSelection
+        {
+            get
+            {
+                for (int i = 0; i < UnlockedSlots; i++)
+                    if (selected[i]) return true;
+                return false;
+            }
+        }
+
+        public bool IsEmpty
+        {
+            get
+            {
+                for (int i = 0; i < UnlockedSlots; i++)
+                    if (slots[i].HasValue) return false;
+                return true;
+            }
+        }
+
         // copy/paste
 
         /// <summary>Places the property in the first available slot. Rejects if the attribute is locked or there are no available slots.</summary>
@@ -118,24 +140,10 @@ namespace PhysicsThief.Player
             return taken;
         }
 
-        /// <summary>Consumes the selected slots; if none are selected, it consumes the active one. Clears the selection.</summary>
+        /// <summary>Consumes the selected slots (none selected = nothing). Clears the selection.</summary>
         public List<PropertyValue> ConsumeSelected()
         {
             var result = new List<PropertyValue>();
-
-            bool anySelected = false;
-            for (int i = 0; i < UnlockedSlots; i++)
-            {
-                if (selected[i]) anySelected = true;
-            }
-
-            if (!anySelected)
-            {
-                PropertyValue? single = Consume(ActiveSlotIndex);
-                if (single.HasValue) result.Add(single.Value);
-                return result;
-            }
-
             for (int i = 0; i < UnlockedSlots; i++)
             {
                 if (!selected[i]) continue;
@@ -146,34 +154,25 @@ namespace PhysicsThief.Player
             return result;
         }
 
-        /// <summary>X key: discards the item in the active slot. Returns true if there was something to discard.</summary>
-        public bool TrashActive()
-        {
-            return Consume(ActiveSlotIndex).HasValue;
-        }
-
         //Selection
 
-        public void SetActiveSlot(int index)
+        /// <summary>
+        /// Selects the slot for the next paste, or takes it back. If the same attribute was already selected in another
+        /// slot, the new one takes its place. False if the slot is empty or locked.
+        /// </summary>
+        public bool ToggleSelected(int index)
         {
-            if (!IsSlotUnlocked(index) || index == ActiveSlotIndex) return;
-            ActiveSlotIndex = index;
-            Changed?.Invoke();
-        }
+            PropertyValue? content = GetSlot(index);
+            if (!content.HasValue) return false;
 
-        /// <summary>Mouse wheel: +1 / -1 between unlocked slots, with full rotation.</summary>
-        public void CycleActiveSlot(int direction)
-        {
-            int count = UnlockedSlots;
-            ActiveSlotIndex = ((ActiveSlotIndex + direction) % count + count) % count;
+            bool select = !selected[index];
+            for (int i = 0; select && i < MaxSlotCount; i++)
+            {
+                if (selected[i] && slots[i].HasValue && slots[i].Value.type == content.Value.type) selected[i] = false;
+            }
+            selected[index] = select;
             Changed?.Invoke();
-        }
-
-        public void ToggleSelected(int index)
-        {
-            if (!IsSlotUnlocked(index)) return;
-            selected[index] = !selected[index];
-            Changed?.Invoke();
+            return true;
         }
 
         public void ClearSelection()
@@ -196,7 +195,7 @@ namespace PhysicsThief.Player
             switch (result)
             {
                 case CopyResult.AttributeLocked: return "Attribute still locked";
-                case CopyResult.NoFreeSlot: return "No free slot - press X to trash one";
+                case CopyResult.NoFreeSlot: return "No free slot - press X to discard one";
                 default: return null;
             }
         }

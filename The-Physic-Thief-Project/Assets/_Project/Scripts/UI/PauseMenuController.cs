@@ -16,6 +16,7 @@ namespace PhysicsThief.UI
     ///     OptionsPanel  (OptionsPanel component)
     ///
     /// Esc ordering (matches spec):
+    ///   Playing/briefcase open → Esc → closes the briefcase, still playing
     ///   Playing          → Esc → Paused  (shows PausePanel)
     ///   Paused/PausePanel → Esc → Playing (resumes)
     ///   Paused/OptionsOpen → Esc → back to PausePanel (options close, still paused)
@@ -122,6 +123,9 @@ namespace PhysicsThief.UI
 
             if (state == GameState.Playing)
             {
+                // Esc while looking into the briefcase → only closes it
+                if (Player.BriefcaseDiscard.CloseOpenBriefcase()) return;
+
                 // Esc while playing → pause
                 GameManager.Instance.PauseGame();
                 ShowPausePanel();

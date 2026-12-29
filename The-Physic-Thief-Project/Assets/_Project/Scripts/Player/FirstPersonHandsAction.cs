@@ -16,6 +16,7 @@ namespace PhysicsThief.Player
     /// Aim  : while a Velocity is being aimed the left hand is open toward the object, holding a ball of energy; on release the ball shoots into the object.
     ///        The attributes act when the light gets there (PlayerScanner.PasteVisual).
     /// Copying or pasting again while the bag is still out adds more lights: the bag stays open for them.
+    /// Discard: both hands hold the open briefcase in front of the view, with its energies inside, until it is closed (BriefcaseDiscard).
     /// Eat  : the left hand lifts the apple in front of the view and brings it to the mouth, one bite at a time, until only the core is left.
     /// Plays when the PlayerScanner really copies or pastes, or when PlayerController really eats an apple. It is purely visual: the player keeps moving, jumping and
     /// looking around while the hands work.
@@ -23,7 +24,7 @@ namespace PhysicsThief.Player
     [DefaultExecutionOrder(100)]
     public class FirstPersonHandsAction : MonoBehaviour
     {
-        public enum ActionType { Copy, Paste, Eat, Aim }
+        public enum ActionType { Copy, Paste, Eat, Aim, Discard }
 
         [Header("References")]
         public PlayerController player;
@@ -107,6 +108,23 @@ namespace PhysicsThief.Player
         [Tooltip("How far the shot pushes the hand back. 0 = not at all.")]
         [Range(0f, 2f)] public float aimRecoil = 1f;
 
+        [Header("Looking into the briefcase")]
+        [Tooltip("Where the briefcase is held (camera space, middle of the half with the energies).")]
+        public Vector3 lookBag = new Vector3(0f, -0.075f, 0.35f);
+        [Tooltip("How much that half is raised toward the eyes, in degrees. 0 = seen from its side, 90 = seen from above.")]
+        public float lookTilt = 46f;
+        [Tooltip("How far the other half opens.")]
+        public float lookOpenAngle = 98f;
+        [Tooltip("Where the wrists are, from the middle of the briefcase (camera space). The right one; the left one is its mirror.")]
+        public Vector3 lookWrist = new Vector3(0.161f, -0.092f, -0.07f);
+        public Vector3 lookFingers = new Vector3(-0.05f, 0.6f, 0.8f);
+        public Vector3 lookPalm = new Vector3(-0.9f, 0.3f, -0.1f);
+        public Vector3 lookElbowHint = new Vector3(0.7f, -1.2f, 0.0f);
+        [Range(0, 1)] public float lookGrip = 0.45f;
+        [Tooltip("Distance between two energies, and how high they float over the briefcase.")]
+        public float energySpacing = 0.043f;
+        public float energyHeight = 0.05f;
+
         [Header("Timing")]
         [Range(0.5f, 2f)] public float speed = 1f;
 
@@ -145,10 +163,11 @@ namespace PhysicsThief.Player
         readonly Dictionary<Transform, Quaternion> rest = new Dictionary<Transform, Quaternion>();
         readonly List<(Transform bone, Vector3 axis, float scale)> lCurl = new List<(Transform, Vector3, float)>();
         readonly List<(Transform bone, Vector3 axis, float scale)> rCurl = new List<(Transform, Vector3, float)>();
-        Vector3 bagUpInBag, bagFrontInBag, bagHandleInBag;
+        Vector3 bagUpInBag, bagFrontInBag, bagHandleInBag, bagMiddleInBag;
         Vector3 bagRestLocalPos; Quaternion bagRestLocalRot;
         Vector3 rPalmInHand, rFingersInHand, lPalmInHand, lFingersInHand;
         Quaternion bagFrontRest;
+        Quaternion bagStraight;             // like bagFrontInBag and bagUpInBag, exactly square with the hinge
         float openSign = 1f;
         Renderer bagBackR, bagFrontR;
         bool initialized;
@@ -179,6 +198,9 @@ namespace PhysicsThief.Player
         float closeAt, lowerAt;             // seconds of 't': the bag closes, the hands go down
         float handMovesAt, joltAt;          // the left hand goes with the light; the bag jolts because a light has left it
         bool aiming;                        // the button is still held
+        bool looking;                       // the briefcase is held open to choose what to discard
+        float look;                         // 0 = the bag hangs from the right hand, 1 = it is held open in front of the eyes
+        IReadOnlyList<StolenLight.StoredEnergy> energies;
         Transform aimedObject;
         Spring jolt, recoil;
 
@@ -325,7 +347,39 @@ namespace PhysicsThief.Player
         }
 
         Ray ViewRay => new Ray(cam.position, cam.forward);
-        bool IsBagAction => type == ActionType.Copy || type == ActionType.Paste;
+        bool IsBagAction => type == ActionType.Copy || type == ActionType.Paste || type == ActionType.Discard;
+
+        /// <summary>The hands hold the briefcase open in front of the view until CloseBriefcase. The energies are drawn inside it.</summary>
+        public bool OpenBriefcase(IReadOnlyList<StolenLight.StoredEnergy> inside)
+        {
+            if (!Begin(ActionType.Discard)) return false;
+            if (raised <= 0f) look = 1f;
+            energies = inside;
+            looking = true;
+            closeAt = lowerAt = float.MaxValue;
+            return true;
+        }
+
+        public void CloseBriefcase()
+        {
+            if (!looking) return;
+            looking = false;
+            if (type != ActionType.Discard) return;
+            closeAt = t;
+            lowerAt = t + openTime * 0.6f;
+        }
+
+        /// <summary>Where the energy is on the screen, from (0, 0) = bottom left to (1, 1) = top right.</summary>
+        public Vector2 EnergyOnScreen(StolenLight.StoredEnergy energy) =>
+            stolenLight ? stolenLight.OnScreen(energy.position) : new Vector2(0.5f, 0.35f);
+
+        /// <summary>The energy flies out of the briefcase.</summary>
+        public void ThrowEnergy(StolenLight.StoredEnergy energy)
+        {
+            if (!stolenLight || !playing) return;
+            stolenLight.Throw(energy.position, energy.color);
+            jolt.speed -= 0.3f * joltStrength;
+        }
 
         void HandleAppleEaten(AppleItem apple)
         {
@@ -371,11 +425,14 @@ namespace PhysicsThief.Player
                 Vector3 frontW = Vector3.ProjectOnPlane(frontR.bounds.center - backR.bounds.center, upW).normalized;
                 bagUpInBag = Quaternion.Inverse(bag.rotation) * upW;
                 bagFrontInBag = Quaternion.Inverse(bag.rotation) * frontW;
+                Vector3 hinge = Quaternion.Inverse(bag.rotation) * (bagFront.rotation * Vector3.right);
+                bagStraight = Quaternion.LookRotation(Vector3.ProjectOnPlane(bagFrontInBag, hinge), Vector3.ProjectOnPlane(bagUpInBag, hinge));
                 // Highest point of the handle (along the bag's "up"), used as the point held in the palm
                 var mb = bag.GetComponent<MeshFilter>().sharedMesh.bounds;   // the bag's local bounds (no readable mesh needed at runtime)
                 Vector3 u = bagUpInBag;
                 float ext = Mathf.Abs(u.x) * mb.extents.x + Mathf.Abs(u.y) * mb.extents.y + Mathf.Abs(u.z) * mb.extents.z;
                 bagHandleInBag = mb.center + u * (ext * 0.95f);
+                bagMiddleInBag = mb.center - u * (ext * 0.2f);     // of the half itself, without the handle
                 bagRestLocalPos = bag.localPosition; bagRestLocalRot = bag.localRotation;
                 float d0 = Vector3.Distance(frontR.bounds.center, backR.bounds.center);
                 bagFront.localRotation = bagFrontRest * Quaternion.Euler(20f, 0, 0);
@@ -448,7 +505,7 @@ namespace PhysicsThief.Player
             if (!playing || type == ActionType.Eat)
             {
                 applesWaiting = 0;
-                t = raised = leftRaised = opened = ball = closeAt = lowerAt = 0f;
+                t = raised = leftRaised = opened = ball = look = closeAt = lowerAt = 0f;
                 beside = action == ActionType.Paste ? 1f : 0f;
                 aimPose = action == ActionType.Aim ? 1f : 0f;
                 jolt = recoil = default;
@@ -456,6 +513,11 @@ namespace PhysicsThief.Player
             }
             handMovesAt = joltAt = float.MaxValue;
             if (action != ActionType.Aim) aiming = false;
+            if (type == ActionType.Discard && action != type)
+            {
+                looking = false;
+                closeAt = lowerAt = 0f;
+            }
             type = action;
             attribute = attributeIndex >= 0 ? attributeIndex : lastCopiedAttribute;
             if (action == ActionType.Copy) lastCopiedAttribute = attribute;
@@ -490,10 +552,13 @@ namespace PhysicsThief.Player
             // ---- Right hand: holds the bag ----
             float w = Smooth(raised);
             Vector3 sway = new Vector3(Mathf.Sin(t * 5f) * 0.003f, jolt.value, -0.6f * jolt.value);
-            Vector3 rTarget = cam.TransformPoint(rightHandHold + sway);
-            SolveArm(rArm, rFore, rHand, rTarget, cam.TransformPoint(rightElbowHint), null, w);
-            OrientHand(rHand, rFore, rPalmInHand, rFingersInHand, cam.rotation * rightPalmDir.normalized, w);
-            Curl(rCurl, rightGrip * w, fingerCurlAngle);
+            float into = Smooth(look);
+            Vector3 lookPlace = lookBag + new Vector3(Mathf.Sin(t * 1.7f) * 0.0015f, Mathf.Sin(t * 2.3f) * 0.002f + 0.5f * jolt.value, 0f);
+            Vector3 rTarget = cam.TransformPoint(Vector3.Lerp(rightHandHold + sway, lookPlace + lookWrist, into));
+            SolveArm(rArm, rFore, rHand, rTarget, cam.TransformPoint(Vector3.Lerp(rightElbowHint, lookElbowHint, into)), null, w);
+            OrientHand(rHand, Vector3.Slerp((rHand.position - rFore.position).normalized, cam.rotation * lookFingers.normalized, into),
+                rPalmInHand, rFingersInHand, cam.rotation * Vector3.Slerp(rightPalmDir.normalized, lookPalm.normalized, into), w);
+            Curl(rCurl, Mathf.Lerp(rightGrip, lookGrip, into) * w, fingerCurlAngle);
 
             // Bag: hangs naturally (slightly tilted toward the camera), with the handle kept in the right hand
             // Order: first rotate around the vertical axis by bagYaw, then tilt toward the camera, then swing inward
@@ -502,19 +567,33 @@ namespace PhysicsThief.Player
                               * Quaternion.AngleAxis(-bagYaw, Vector3.up);
             Vector3 upW = cam.rotation * (orient * Vector3.up);
             Vector3 frontW = cam.rotation * (orient * Vector3.forward);
+            Quaternion inBag = Quaternion.LookRotation(bagFrontInBag, bagUpInBag);
+            if (into > 0f)
+            {
+                // Lying open in front of the eyes: the handle toward Gino, the inside up
+                Quaternion hanging = Quaternion.LookRotation(frontW, upW);
+                Quaternion lying = cam.rotation * Quaternion.AngleAxis(-lookTilt, Vector3.right) * Quaternion.LookRotation(Vector3.up, Vector3.back);
+                Quaternion held = Quaternion.Slerp(hanging, lying, into);
+                frontW = held * Vector3.forward;
+                upW = held * Vector3.up;
+                inBag = Quaternion.Slerp(inBag, bagStraight, into);
+            }
             if (bag)
             {
-                Quaternion want = Quaternion.LookRotation(frontW, upW) * Quaternion.Inverse(Quaternion.LookRotation(bagFrontInBag, bagUpInBag));
+                Quaternion want = Quaternion.LookRotation(frontW, upW) * Quaternion.Inverse(inBag);
                 bag.rotation = Quaternion.Slerp(bag.rotation, want, w);
                 Vector3 grip = rHand.position
                     + rHand.rotation * rFingersInHand * gripAlongFingers
                     + rHand.rotation * rPalmInHand * gripTowardPalm;
-                bag.position += Vector3.Lerp(rHand.position, grip, w) - bag.TransformPoint(bagHandleInBag);
+                Vector3 toHand = Vector3.Lerp(rHand.position, grip, w) - bag.TransformPoint(bagHandleInBag);
+                // Held with both hands it does not hang from the handle: it comes up from below by itself
+                Vector3 toView = cam.TransformPoint(lookPlace + Vector3.down * (0.4f * (1f - w))) - bag.TransformPoint(bagMiddleInBag);
+                bag.position += Vector3.Lerp(toHand, toView, into);
             }
 
             // ---- Opening and closing the bag ----
             float open = Smooth(opened);
-            float openAngle = bagOpenAngle * open - jolt.value * 300f * open;   // the light pushes it a little wider
+            float openAngle = Mathf.Lerp(bagOpenAngle, lookOpenAngle, into) * open - jolt.value * 300f * open;   // the light pushes it a little wider
             if (bagFront) bagFront.localRotation = bagFrontRest * Quaternion.Euler(openSign * openAngle, 0, 0);
 
             // ---- Left hand ----
@@ -530,6 +609,7 @@ namespace PhysicsThief.Player
             else
                 mouth = cam.InverseTransformPoint(rHand.position) + cam.InverseTransformDirection(-upW) * mouthBelowHand;
             Vector3 mouthIn = mouth + cam.InverseTransformDirection(-upW) * mouthDip;
+            if (into > 0f) mouthIn = Vector3.Lerp(mouthIn, lookPlace + cam.InverseTransformDirection(frontW) * energyHeight, into);
 
             // With the bag: open toward the object, or back beside the bag. It goes one way or the other together with the light.
             Vector3 lLocal = Vector3.Lerp(leftHandReady, leftHandReach, Smooth(Ramp(leftRaised, 0.3f, 1f)));
@@ -549,13 +629,17 @@ namespace PhysicsThief.Player
             aimPalm = Quaternion.AngleAxis(aimPalmTurn, Vector3.up) * aimPalm;
 
             float l = Smooth(leftRaised);
-            SolveArm(lArm, lFore, lHand, cam.TransformPoint(Vector3.Lerp(lLocal, lAim, aim)),
-                cam.TransformPoint(Vector3.Lerp(leftElbowHint, aimElbowHint, aim)), null, l);
+            // Looking into the briefcase: the mirror of the right hand, on the other side of it
+            Vector3 lTarget = Vector3.Lerp(Vector3.Lerp(lLocal, lAim, aim), lookPlace + Mirror(lookWrist), into);
+            Vector3 lElbow = Vector3.Lerp(Vector3.Lerp(leftElbowHint, aimElbowHint, aim), Mirror(lookElbowHint), into);
+            SolveArm(lArm, lFore, lHand, cam.TransformPoint(lTarget), cam.TransformPoint(lElbow), null, l);
             Vector3 alongArm = (lHand.position - lFore.position).normalized;
             Vector3 fingers = Vector3.Slerp(alongArm, cam.rotation * aimFingers.normalized, aim);
             Vector3 palm = Vector3.Slerp(cam.rotation * leftPalmDir.normalized, cam.rotation * aimPalm, aim);
+            fingers = Vector3.Slerp(fingers, cam.rotation * Mirror(lookFingers).normalized, into);
+            palm = Vector3.Slerp(palm, cam.rotation * Mirror(lookPalm).normalized, into);
             OrientHand(lHand, fingers, lPalmInHand, lFingersInHand, palm, l);
-            Curl(lCurl, Mathf.Lerp(0.1f + 0.65f * Smooth(beside), 0.12f, aim) * l, fingerCurlAngle);
+            Curl(lCurl, Mathf.Lerp(Mathf.Lerp(0.1f + 0.65f * Smooth(beside), 0.12f, aim), lookGrip, into) * l, fingerCurlAngle);
 
             // ---- Light ----
             ballPosition = lHand.position + lHand.rotation * lFingersInHand * ballAlongFingers + lHand.rotation * lPalmInHand * ballFromPalm
@@ -563,6 +647,8 @@ namespace PhysicsThief.Player
             if (stolenLight)
             {
                 stolenLight.SetBallSize(Smooth(ball));
+                PlaceEnergies(lookPlace, cam.InverseTransformDirection(frontW), cam.InverseTransformDirection(upW));
+                stolenLight.SetStored(type == ActionType.Discard ? energies : null);
                 // It goes in and out between the two halves of the bag, just inside the opening
                 int arrived = stolenLight.Step(dt * speed, cam.TransformPoint(mouthIn), ballPosition);
                 if (arrived > 0) jolt.speed -= 0.55f * joltStrength;
@@ -575,6 +661,22 @@ namespace PhysicsThief.Player
             OnActionFinished?.Invoke(type, attribute);
         }
 
+        /// <summary>The energies float side by side over the briefcase, one place for each slot (camera space).</summary>
+        void PlaceEnergies(Vector3 middle, Vector3 above, Vector3 handle)
+        {
+            if (energies == null) return;
+            for (int i = 0; i < energies.Count; i++)
+            {
+                float side = i - (energies.Count - 1) * 0.5f;
+                // High enough for the glow not to sink into the bottom; in a shallow arc, the outer ones a little nearer
+                Vector3 place = middle + above * energyHeight + handle * (0.022f + 0.003f * side * side);
+                place.x += side * energySpacing;
+                energies[i].position = place;
+            }
+        }
+
+        static Vector3 Mirror(Vector3 v) => new Vector3(-v.x, v.y, v.z);
+
         /// <summary>Moves every value toward where it should be at this moment.</summary>
         void StepValues(float dt)
         {
@@ -584,7 +686,8 @@ namespace PhysicsThief.Player
             bool leftUp = bagUp || type == ActionType.Aim && (aiming || t < lowerAt);
             raised = Move(raised, bagUp, dt, bagUp ? raiseTime : lowerTime);
             leftRaised = Move(leftRaised, leftUp, dt, leftUp ? raiseTime : lowerTime);
-            opened = Move(opened, bagUp && t < closeAt && raised > 0.35f, dt, openTime);
+            look = Move(look, type == ActionType.Discard, dt, 0.25f);
+            opened = Move(opened, bagUp && t < closeAt && raised > (looking ? 0.7f : 0.35f), dt, looking ? openTime * 1.6f : openTime);
             aimPose = Move(aimPose, type == ActionType.Aim, dt, 0.18f);
 
             // Copy: out, then back with the light. Paste: beside the bag, then out with the light.
@@ -692,7 +795,7 @@ namespace PhysicsThief.Player
         {
             Unsubscribe();
             if (initialized) SetViewmodelVisible(false);
-            playing = aiming = false;
+            playing = aiming = looking = false;
             applesWaiting = 0;
             if (stolenLight) stolenLight.Clear();
         }
@@ -713,10 +816,11 @@ namespace PhysicsThief.Player
             playing = false;
             Begin(action);
             closeAt = StolenLight.Duration; lowerAt = closeAt + openTime * 0.7f; handMovesAt = 0.2f;
+            if (action == ActionType.Discard) { look = 1f; looking = true; closeAt = lowerAt = float.MaxValue; }
             aiming = action == ActionType.Aim;
             if (aiming) stolenLight.SetBallColors(new List<Color> { UI.AttributePalette.Get(AttributeType.Velocity) });
             while (t < time) Step(1f / 60f);
-            aiming = false;
+            aiming = looking = false;
             playing = false; needsRestore = false;
         }
 #endif

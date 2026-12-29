@@ -8,6 +8,7 @@ namespace PhysicsThief.UI
     /// <summary>
     /// The crosshair: a white dot in a thin circle. While scanning it turns light blue and the circle opens into four
     /// brackets, which close around the dot when there is an object to read; copying an attribute makes them pop.
+    /// It disappears while the briefcase is open: the mouse cursor is used there.
     /// Every picture has a thin dark border, so it can be seen on the sky and on the grass. Put it on the Crosshair of the HUD.
     /// </summary>
     public class CrosshairView : MonoBehaviour
@@ -41,6 +42,7 @@ namespace PhysicsThief.UI
         private float scan;     // 0 = normal, 1 = scanning
         private float read;     // 0 = nothing under it, 1 = an object is being read
         private float pop;
+        private float hidden;   // 1 = gone, while Gino looks into the briefcase
 
         private void Awake()
         {
@@ -82,6 +84,7 @@ namespace PhysicsThief.UI
             scan = Mathf.Lerp(scan, scanning ? 1f : 0f, step);
             read = Mathf.Lerp(read, reading ? 1f : 0f, step);
             pop = Mathf.Lerp(pop, 0f, step * 0.6f);
+            hidden = Mathf.Lerp(hidden, BriefcaseDiscard.IsAnyOpen ? 1f : 0f, step);
             Draw();
         }
 
@@ -97,7 +100,7 @@ namespace PhysicsThief.UI
 
         private void Show(RawImage picture, Color color, float alpha, float pictureSize, float degrees)
         {
-            color.a = Mathf.Clamp01(color.a * alpha);
+            color.a = Mathf.Clamp01(color.a * alpha * (1f - hidden));
             picture.color = color;
             picture.enabled = color.a > 0.01f;
             picture.rectTransform.sizeDelta = new Vector2(pictureSize, pictureSize) * size;

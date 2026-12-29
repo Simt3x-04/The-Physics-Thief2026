@@ -129,7 +129,7 @@ namespace PhysicsThief.Tutorial
             Keyboard kb = Keyboard.current;
             if (kb == null || Time.timeScale <= 0f) return;
 
-            player.Tick(kb);
+            player.Tick();
             Stage.Maintain?.Invoke();
             RotateTips();
 

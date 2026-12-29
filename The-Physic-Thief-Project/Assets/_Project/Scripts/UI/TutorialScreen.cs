@@ -29,8 +29,9 @@ namespace PhysicsThief.UI
             "•  <b>Shift (Hold):</b> Sprint.\n" +
             "•  <b>C (Hold):</b> Crouch.\n" +
             "•  <b>Right Click (Hold):</b> Open the inspecting menu to scan properties. While scanning, press the number corresponding to the property you want to steal to store it in your inventory.\n" +
-            "•  <b>Left Click:</b> Paste the selected property from your inventory onto another object or enemy.\n" +
-            "•  <b>Number Keys (1-5) / Scroll wheel:</b> Select inventory slots.\n" +
+            "•  <b>Number Keys (1-5):</b> Select the slots to use: selected slots are bigger and lit.\n" +
+            "•  <b>Left Click:</b> Paste the selected properties onto another object or enemy.\n" +
+            "•  <b>X:</b> Open the briefcase and discard properties: click them or press their number. X or Esc closes it.\n" +
             "\n" +
             "<b><color=#FFB347>Property guide:</color></b>\n" +
             "•  <b>Velocity:</b> Click to apply it to a target, set the vector's direction and release the key. Higher velocity usually means higher damage!\n" +

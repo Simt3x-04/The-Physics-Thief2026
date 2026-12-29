@@ -202,7 +202,7 @@ public class ProjectileTests
         projectile.Launch(Vector3.forward, owner, 10f);
         var body = projectile.GetComponent<Rigidbody>();
 
-        // A scanner 2 m behind it, with a Velocity in the active slot. Inactive: it needs no PlayerInputHandler.
+        // A scanner 2 m behind it, with a Velocity in the selected slot. Inactive: it needs no PlayerInputHandler.
         scannerObject = new GameObject("TestScanner");
         scannerObject.SetActive(false);
         var inventory = scannerObject.AddComponent<BriefcaseInventory>();
@@ -210,6 +210,7 @@ public class ProjectileTests
         SetPrivate(scanner, "rayOrigin", scannerObject.transform);
         SetPrivate(scanner, "inventory", inventory);
         inventory.Model.TryAdd(new PropertyValue(AttributeType.Velocity, 12f));
+        inventory.Model.ToggleSelected(0);
         Physics.SyncTransforms();
 
         Assert.IsTrue(scanner.PasteProperty(), "left click on the projectile starts aiming");

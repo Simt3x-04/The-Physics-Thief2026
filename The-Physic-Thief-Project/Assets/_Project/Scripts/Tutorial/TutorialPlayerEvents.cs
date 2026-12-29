@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using PhysicsThief.Player;
 using PhysicsThief.Properties;
 
@@ -15,7 +14,7 @@ namespace PhysicsThief.Tutorial
         public BriefcaseInventory Briefcase { get; private set; }
 
         public int Copied { get; private set; }               // properties copied into the briefcase
-        public int Trashed { get; private set; }              // properties thrown away with X
+        public int Trashed { get; private set; }              // properties discarded from the open briefcase (X)
         public int Pasted { get; private set; }               // pastes onto an object (any kind)
         public int VelocitiesLaunched { get; private set; }   // velocity pastes (hold, aim, release)
         public int Combos { get; private set; }               // pastes of two or more properties at once
@@ -53,6 +52,7 @@ namespace PhysicsThief.Tutorial
             Scanner.OnPropertyCopied += HandleCopied;
             Scanner.OnPropertyPasted += HandlePasted;
             Scanner.OnAimEnded += HandleAimEnded;
+            Scanner.OnPropertyTrashed += HandleTrashed;
         }
 
         public void Unhook()
@@ -61,6 +61,7 @@ namespace PhysicsThief.Tutorial
             Scanner.OnPropertyCopied -= HandleCopied;
             Scanner.OnPropertyPasted -= HandlePasted;
             Scanner.OnAimEnded -= HandleAimEnded;
+            Scanner.OnPropertyTrashed -= HandleTrashed;
         }
 
         public void ResetCounts()
@@ -68,17 +69,10 @@ namespace PhysicsThief.Tutorial
             Copied = Trashed = Pasted = VelocitiesLaunched = Combos = 0;
         }
 
-        /// <summary>
-        /// Call once per frame while playing. There is no "trashed" event: X counts when a property left the briefcase in
-        /// the same frame X was pressed (the input handler and the scanner run before the tutorial). A paste empties
-        /// slots too, but on a click.
-        /// </summary>
-        public void Tick(Keyboard kb)
+        /// <summary>Call once per frame while playing: a combo is recognized by how many slots it has emptied.</summary>
+        public void Tick()
         {
-            if (Briefcase == null) return;
-            int filled = FilledSlots();
-            if (filled < filledLastFrame && kb[Key.X].wasPressedThisFrame) Trashed++;
-            filledLastFrame = filled;
+            if (Briefcase != null) filledLastFrame = FilledSlots();
         }
 
         private int FilledSlots()
@@ -91,6 +85,7 @@ namespace PhysicsThief.Tutorial
         }
 
         private void HandleCopied(AttributeType type) => Copied++;
+        private void HandleTrashed() => Trashed++;
 
         // A velocity paste ends its aim and is applied in the same frame (PlayerScanner.UpdateAiming): an aim that ends
         // without a paste (target destroyed, scanner disabled) does not count.

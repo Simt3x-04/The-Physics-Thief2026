@@ -53,6 +53,7 @@ public static class HandsPreviewTool
     [MenuItem("Tools/Hands/Preview/Copy 0.8 (closing)")] static void C08() => Preview(FirstPersonHandsAction.ActionType.Copy, 0.8f);
     [MenuItem("Tools/Hands/Preview/Paste 0.4 (light going out)")] static void P04() => Preview(FirstPersonHandsAction.ActionType.Paste, 0.4f);
     [MenuItem("Tools/Hands/Preview/Aim 0.6 (ball of energy)")] static void A06() => Preview(FirstPersonHandsAction.ActionType.Aim, 0.6f);
+    [MenuItem("Tools/Hands/Preview/Discard 0.8 (open briefcase)")] static void D08() => Preview(FirstPersonHandsAction.ActionType.Discard, 0.8f);
 
     [MenuItem("Tools/Hands/Preview/Restore Pose (reload scene)")]
     static void Restore()

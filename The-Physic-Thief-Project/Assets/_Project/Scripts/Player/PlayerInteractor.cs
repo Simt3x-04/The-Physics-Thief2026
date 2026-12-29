@@ -74,7 +74,7 @@ namespace PhysicsThief.Player
             RefreshTarget();
         }
 
-        private bool CanAct => IsGameplayActive && player != null && (playerHealth == null || !playerHealth.IsDead);
+        private bool CanAct => IsGameplayActive && !BriefcaseDiscard.IsAnyOpen && player != null && (playerHealth == null || !playerHealth.IsDead);
 
         private void RefreshTarget()
         {

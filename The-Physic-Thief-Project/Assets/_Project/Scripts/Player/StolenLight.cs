@@ -10,6 +10,7 @@ namespace PhysicsThief.Player
     /// - Give: it comes out of the briefcase, or out of the hand, and goes into an object (paste). Several at the same time
     ///   open up like a fan.
     /// - Ball: the energy held in the open hand while a Velocity is being aimed.
+    /// - Stored: the balls of energy inside the open briefcase, one for each slot, and Throw: one of them flies away.
     /// FirstPersonHandsAction moves it along with the hands. It is drawn by the camera of the hands, so it really passes
     /// between the two halves of the briefcase and in front of the palm.
     /// </summary>
@@ -27,6 +28,8 @@ namespace PhysicsThief.Player
         private const float NearestObject = 0.5f;
         private const float BurstTime = 0.28f;      // sparks where the light goes in
         private const float TrailCover = 0.45f;
+        private const float ThrowTravel = 0.34f;
+        private const float ThrowDuration = 0.6f;
         private const float BallCover = 0.8f;       // the ball stays in front of the bright sky: it has to be more solid
         private const int Segments = 26;
         private const int Strands = 3;
@@ -46,10 +49,21 @@ namespace PhysicsThief.Player
             public float seed;
             public bool outward;            // false = into the briefcase, true = into the object
             public bool fromHand;
+            public bool thrown;             // out of the briefcase and away: 'point' is where it started, seen from the camera
             public Vector2 bend;            // how much it leaves the straight way, compared with its length
         }
 
+        /// <summary>The property of a slot, as energy inside the open briefcase.</summary>
+        public class StoredEnergy
+        {
+            public Color color;
+            public float size;              // 0 = nothing, 1 = full
+            public float shine;             // 0 = normal, 1 = the cursor is on it
+            public Vector3 position;        // seen from the camera
+        }
+
         private readonly List<Stream> streams = new List<Stream>();
+        private IReadOnlyList<StoredEnergy> stored;
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector3> uvs = new List<Vector3>();    // z = how much it covers what is behind
         private readonly List<Color> colors = new List<Color>();
@@ -157,12 +171,32 @@ namespace PhysicsThief.Player
             ballTime = 0f;
         }
 
+        /// <summary>The balls to draw inside the briefcase (null = none).</summary>
+        public void SetStored(IReadOnlyList<StoredEnergy> energies) => stored = energies;
+
+        /// <summary>A ball leaves the briefcase, from 'start' (seen from the camera), and flies away over the view.</summary>
+        public void Throw(Vector3 start, Color color)
+        {
+            streams.Add(new Stream
+            {
+                point = start,
+                color = Linear(color),
+                core = Core(color),
+                travel = ThrowTravel,
+                duration = ThrowDuration,
+                seed = Random.Range(0f, 10f),
+                outward = true,
+                thrown = true
+            });
+        }
+
         /// <summary>0 = no ball, 1 = full size.</summary>
         public void SetBallSize(float size) => ballSize = size;
 
         public void Clear()
         {
             streams.Clear();
+            stored = null;
             ballSize = 0f;
             if (look != null) look.enabled = false;
         }
@@ -206,6 +240,8 @@ namespace PhysicsThief.Player
             ballTime += dt;
             cover = BallCover;
             if (ballSize > 0f && ballColors.Count > 0) DrawBall(hand);
+            if (stored != null)
+                for (int i = 0; i < stored.Count; i++) DrawStored(stored[i], i);
             cover = TrailCover;
 
             for (int i = streams.Count - 1; i >= 0; i--)
@@ -221,6 +257,12 @@ namespace PhysicsThief.Player
                 }
                 if (stream.target != null) stream.point = stream.target.TransformPoint(stream.localPoint);
                 if (stream.age <= 0f) continue;
+
+                if (stream.thrown)
+                {
+                    DrawThrown(stream);
+                    continue;
+                }
 
                 Vector3 place = InHandsView(stream.point);
                 if (stream.outward) Draw(stream, stream.fromHand ? hand : briefcase, place);
@@ -252,6 +294,15 @@ namespace PhysicsThief.Player
                 p.y *= ratio;
             }
             return p * (Mathf.Clamp(p.z, NearestObject, FarthestObject) / p.z);
+        }
+
+        /// <summary>Where a point seen from the camera is on the screen: (0, 0) = bottom left, (1, 1) = top right.</summary>
+        public Vector2 OnScreen(Vector3 seen)
+        {
+            Camera view = handsView != null ? handsView : worldView;
+            float height = 2f * Mathf.Max(seen.z, 0.01f) * Mathf.Tan((view != null ? view.fieldOfView : 60f) * 0.5f * Mathf.Deg2Rad);
+            float width = height * Screen.width / Screen.height;
+            return new Vector2(0.5f + seen.x / width, 0.5f + seen.y / height);
         }
 
         // ---------- the trail ----------
@@ -309,6 +360,40 @@ namespace PhysicsThief.Player
             if (stream.outward) DrawImpact(stream, end, going);
             else DrawInside(stream, end, going);
             DrawBurst(stream, end, (age - stream.travel) / BurstTime, stream.outward ? Mathf.Max(1f, end.z * 1.3f) : 1f);
+        }
+
+        /// <summary>Up out of the briefcase, over the view and away.</summary>
+        private void DrawThrown(Stream stream)
+        {
+            Vector3 start = stream.point;
+            Vector3 end = start + new Vector3(start.x * 2.2f, 1.25f, 0.55f);    // above the top of the screen
+            Vector3 leave = start + new Vector3(0f, 0.06f, -0.09f);             // first toward the eyes
+            Vector3 enter = start + new Vector3(start.x * 0.9f, 0.4f, 0.1f);
+            float age = stream.age;
+            float x = Mathf.Clamp01(age / stream.travel);
+            float head = x * (0.4f + 0.6f * x);
+            x = Mathf.Clamp01((age - stream.duration + stream.travel) / stream.travel);
+            float tail = x * (0.4f + 0.6f * x);
+
+            float flash = 1f - Mathf.Clamp01(age / 0.3f);
+            Glow(start, 0.05f + 0.06f * (1f - flash), stream.color, 0.8f * flash);
+            Glow(start, 0.03f * flash, stream.core, flash);
+            DrawBurst(stream, start, age / BurstTime, 0.8f);
+            if (tail >= 1f || head <= tail) return;
+
+            SetLine(stream, start, leave, enter, end, tail, head, 0f, 0f);
+            Strip(0.008f, 0.05f, stream.color, 0.5f, false);
+            Strip(0.004f, 0.02f, stream.color, 0.9f, false);
+            Strip(0.002f, 0.008f, stream.core, 1f, false);
+            for (int i = 0; i < Strands; i++)
+            {
+                SetLine(stream, start, leave, enter, end, tail, head, 0.8f, i * Mathf.PI * 2f / Strands);
+                Strip(0.001f, 0.006f, i == 0 ? stream.core : stream.color, 1f, false);
+            }
+            if (head >= 1f) return;
+            Vector3 front = PointAt(stream, start, leave, enter, end, head, 0f, 0f);
+            Glow(front, 0.05f, stream.color, 1f);
+            Glow(front, 0.024f, stream.core, 1f);
         }
 
         private static void GetWay(Stream stream, Vector3 start, Vector3 end, out Vector3 leave, out Vector3 enter)
@@ -420,6 +505,47 @@ namespace PhysicsThief.Player
                 Vector3 p = center + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.75f, Mathf.Sin(angle) * 0.5f) * (0.09f * size);
                 Glow(p, 0.034f * size, Linear(ballColors[i]), shine);
                 Glow(p, 0.013f * size, Core(ballColors[i]), shine);
+            }
+        }
+
+        /// <summary>One of the balls resting in the briefcase: like the one in the hand, smaller and calmer.</summary>
+        private void DrawStored(StoredEnergy energy, int index)
+        {
+            if (energy.size <= 0.01f) return;
+            Color color = Linear(energy.color);
+            Color core = Core(energy.color);
+            float time = ballTime + index * 1.7f;
+            float size = energy.size * (1f + 0.35f * energy.shine) * (1f + 0.04f * Mathf.Sin(time * 6f));
+            Vector3 center = energy.position + new Vector3(0f, 0.003f * Mathf.Sin(time * 2.3f), 0f);
+
+            Glow(center, 0.052f * size, color, 0.35f + 0.35f * energy.shine);
+            Glow(center, 0.03f * size, color, 1f);
+            Glow(center, 0.025f * size, color, 0.9f);
+            Glow(center, 0.0135f * size, core, 0.9f);
+
+            float speed = 1f + energy.shine;
+            for (int i = 0; i < 2; i++)
+            {
+                float tilt = i * 1.5f + index + time * 0.7f;
+                float spin = time * (2.6f + i) * (i == 0 ? 1f : -1f);
+                Vector3 a = new Vector3(Mathf.Cos(tilt), Mathf.Sin(tilt), 0f);
+                Vector3 b = new Vector3(-Mathf.Sin(tilt) * 0.45f, Mathf.Cos(tilt) * 0.45f, 0.89f);
+                float radius = (0.0205f + 0.003f * i) * size;
+                for (int k = 0; k < line.Length; k++)
+                {
+                    float angle = spin + k / (float)Segments * 4.2f;
+                    line[k] = center + (a * Mathf.Cos(angle) + b * Mathf.Sin(angle)) * radius;
+                }
+                Strip(0.0017f * size, 0f, i == 0 ? core : color, 0.9f, true);
+            }
+
+            // Sparks rising from it.
+            for (int i = 0; i < 5; i++)
+            {
+                float life = Mathf.Repeat(time * 0.55f * speed + i * 0.37f, 1f);
+                float angle = i * 2.4f + index + life * 2f;
+                Vector3 p = center + new Vector3(Mathf.Cos(angle) * 0.02f, 0.045f * life, Mathf.Sin(angle) * 0.02f) * size;
+                Glow(p, 0.0032f * size, core, Mathf.Sin(life * Mathf.PI));
             }
         }
 
