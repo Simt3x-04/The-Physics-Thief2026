@@ -91,7 +91,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a649f522cba54239a967839758ef07e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.SpinningPart
-  axis: {x: 0, y: 0, z: 1}
+  axis: {x: 0, y: 0, z: -1}
   radius: 0.312
 --- !u!1 &3783856947111753597 stripped
 GameObject:
@@ -110,7 +110,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a649f522cba54239a967839758ef07e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.SpinningPart
-  axis: {x: 0, y: 0, z: 1}
+  axis: {x: 0, y: 0, z: -1}
   radius: 0.312
 --- !u!1 &6476778361223159445 stripped
 GameObject:
@@ -129,7 +129,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a649f522cba54239a967839758ef07e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.SpinningPart
-  axis: {x: 0, y: 0, z: 1}
+  axis: {x: 0, y: 0, z: -1}
   radius: 0.312
 --- !u!1 &6964386578726330785 stripped
 GameObject:
@@ -148,7 +148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a649f522cba54239a967839758ef07e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.SpinningPart
-  axis: {x: 0, y: 0, z: 1}
+  axis: {x: 0, y: 0, z: -1}
   radius: 0.312
 --- !u!1001 &4259593370470565752
 PrefabInstance:
@@ -244,10 +244,41 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7092868556866568492, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2594938107433047888}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3170264518822904611}
   m_SourcePrefab: {fileID: 100100000, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
 --- !u!4 &6445763520541754964 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7092868556866568492, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
   m_PrefabInstance: {fileID: 4259593370470565752}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &5700969464567913443 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
+  m_PrefabInstance: {fileID: 4259593370470565752}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3170264518822904611
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5700969464567913443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a648f1d3ef7a40f68c1e2331bbdee9f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.ToyCarDriver
+  cruiseSpeed: 5
+  maxSpeed: 12
+  acceleration: 4
+  freezeTemperature: 0
+  radius: 4
+  clockwise: 0
+  modelYawOffset: -90
+  damage: 10
+  knockbackSpeed: 10
+  knockbackLift: 5
+  hitCooldown: 1
