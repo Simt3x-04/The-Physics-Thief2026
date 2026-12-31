@@ -85,7 +85,7 @@ namespace PhysicsThief.UI
 
         private string GraceText()
         {
-            int seconds = Mathf.CeilToInt(director.GraceTimeLeft);
+            int seconds = Mathf.CeilToInt(director.TimeToNextWave);
             string time = Amber($"{seconds / 60}:{seconds % 60:00}");
             return director.UpgradeCount > 0
                 ? $"Upgrades {Amber($"{director.CollectedUpgrades}/{director.UpgradeCount}")}, next wave in {time}"

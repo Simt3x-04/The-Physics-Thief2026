@@ -57,17 +57,34 @@ namespace PhysicsThief.Level
         private WaveSpawner running;
         private GameManager subscribedTo;
         private bool started;   // false while the interactive tutorial holds the waves
-        private bool hornSounded;   // every wave has one horn: with the countdown, or at its start if it has none
 
         /// <summary>Index of the current step; equal to StepCount once everything has been cleared.</summary>
         public int CurrentStep { get; private set; }
         public int StepCount => steps.Length;
         public bool AllCleared => CurrentStep >= steps.Length;
 
+        /// <summary>Short name of a step for the run timer: the name of its wave, "Boss" for a boss.</summary>
+        public string StepName(int index)
+        {
+            WaveData wave = index >= 0 && index < steps.Length ? steps[index].wave : null;
+            if (wave == null) return "Wave " + (index + 1);
+            return HasBoss(wave) ? "Boss" : wave.DisplayName;
+        }
+
+        private static bool HasBoss(WaveData wave)
+        {
+            foreach (WaveData.SpawnGroup group in wave.Groups)
+                if (group != null && group.enemyPrefab is BossBase) return true;
+            return false;
+        }
+
         /// <summary>Seconds left of the grace period (0 when there is none).</summary>
         public float GraceTimeLeft { get; private set; }
         /// <summary>Seconds left before the announced wave starts (0 when no wave is being announced).</summary>
         public float WarningTimeLeft { get; private set; }
+
+        /// <summary>Seconds before the next wave starts, its countdown included (0 while a wave is running).</summary>
+        public float TimeToNextWave => GraceTimeLeft > 0f && !AllCleared ? GraceTimeLeft + steps[CurrentStep].warningTime : WarningTimeLeft;
 
         private SlotUpgradeItem[] upgrades = new SlotUpgradeItem[0];
 
@@ -130,20 +147,22 @@ namespace PhysicsThief.Level
         private IEnumerator BreakThenStartStep(float normalPause)
         {
             Step next = steps[CurrentStep];
-            if (next.gracePeriod > 0f)
+            // A pause set on the wave itself counts more than the one of the step, and includes the countdown.
+            bool ownBreak = next.wave != null && next.wave.HasOwnBreak;
+            float grace = ownBreak ? Mathf.Max(0f, next.wave.BreakBefore - next.warningTime) : next.gracePeriod;
+            if (grace > 0f)
             {
-                GraceTimeLeft = next.gracePeriod;
-                while (GraceTimeLeft > 0f && !(next.endGraceWhenUpgradesCollected && AllUpgradesCollected()))
+                GraceTimeLeft = grace;
+                while (GraceTimeLeft > 0f && (ownBreak || !next.endGraceWhenUpgradesCollected || !AllUpgradesCollected()))
                 {
                     yield return null;
                     GraceTimeLeft -= Time.deltaTime;
                 }
                 GraceTimeLeft = 0f;
             }
-            else yield return new WaitForSeconds(normalPause);
+            else if (!ownBreak) yield return new WaitForSeconds(normalPause);
 
             WarningTimeLeft = next.warningTime;
-            if (WarningTimeLeft > 0f) SoundHorn();
             while (WarningTimeLeft > 0f)
             {
                 yield return null;
@@ -173,14 +192,7 @@ namespace PhysicsThief.Level
             running.WaveCompleted += HandleWaveCompleted;
             running.EnemySpawned += HandleEnemySpawned;
             if (!running.StartWave(step.wave)) Detach();
-            else if (!hornSounded) SoundHorn();
-            hornSounded = false;   // ready for the next wave, or for this one again after a retry
-        }
-
-        private void SoundHorn()
-        {
-            hornSounded = true;
-            AudioManager.Play(SfxKeys.WaveWarning);
+            else if (!HasBoss(step.wave)) AudioManager.Play(SfxKeys.WaveWarning);   // the horn: with the wave. A boss has its music
         }
 
         private void HandleEnemySpawned(EnemyBase enemy)

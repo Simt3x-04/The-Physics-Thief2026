@@ -1,10 +1,15 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System.Collections;
+using PhysicsThief.Audio;
+using PhysicsThief.Core;
+using PhysicsThief.Player;
 
 namespace PhysicsThief.Enemies
 {
     /// <summary>
+    /// It never leaves the player alone: it runs after him, circles around him, aims where he is going and charges at him.
+    /// At half health phase two starts: faster, stronger, and three carrots and three hornets come out of the ground to help it.
     /// Boss that throws the grades '5' (phase one) and '4' (phase two) with its hands
     /// (MathExamThrowAnimator). A grade sent back by pasting a Velocity on it
     /// hurts the exam, or any enemy it hits, like a thrown object: the faster, the more (see Projectile.ReflectedDamage;
@@ -19,6 +24,29 @@ namespace PhysicsThief.Enemies
         private float nextPatternTime;
         private int patternIndex;
         private MathExamThrowAnimator thrower;
+
+        private const float ProjectileSpeed = 12f;      // of the grades, to aim ahead
+        private const float ChargeNearest = 3f;         // closer or farther than this it throws instead of charging
+        private const float ChargeFarthest = 15f;
+        private const float ChargeReach = 1.6f;
+        private const float ChargeRest = 0.45f;
+
+        // The charge: negative = not charging, then seconds since it started leaning back
+        private float chargeClock = -1f;
+        private Vector3 chargeDirection;
+        private bool chargeHit;
+        private float restUntil;
+
+        private float circling = 1f;                    // around the player: 1 or -1
+        private float nextTurn;
+        private Vector3 lastTargetPosition;
+        private Vector3 targetVelocity;                 // smoothed
+
+        /// <summary>True from the moment it leans back until it stops.</summary>
+        public bool IsCharging => chargeClock >= 0f;
+        /// <summary>For the animation: 0-1 while it leans back, then 0. </summary>
+        public float ChargeWindup01 => IsCharging && chargeClock < examData.ChargeWindup ? chargeClock / examData.ChargeWindup : 0f;
+        public bool IsRushing => IsCharging && chargeClock >= examData.ChargeWindup;
 
         private readonly List<Projectile> volley = new List<Projectile>();
         private readonly List<Vector3> volleyDirections = new List<Vector3>(); 
@@ -47,23 +75,132 @@ namespace PhysicsThief.Enemies
 
         protected override void Update()
         {
+            TrackTarget();
             base.Update();
             UpdatePhase();
-            Follow();
+            if(IsCharging) UpdateCharge();
+            else Follow();
         }
 
         // The exam shoots from very far, so the combat state never walks: here it keeps coming after a player who
-        // moves away. It runs after the state, which has just stopped the body.
+        // moves away or hides, and circles around him when it is near. It runs after the state, which has just stopped the body.
         private void Follow()
         {
             if(IsDead || IsFrozen || IsLaunched || target == null) return;
             if(!(stateMachine.Current is CombatState)) return;   // only once the fight has started
 
-            Vector3 away = target.position - transform.position;
-            away.y = 0f;
-            if(away.magnitude <= examData.FollowDistance) return;
+            if(Time.time < restUntil) return;
 
-            MoveTowards(target.position, examData.FollowSpeed * SpeedMult);
+            Vector3 toTarget = target.position - transform.position;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            if(distance > examData.FollowDistance || !HasFreeWay())
+            {
+                ChaseTarget(examData.FollowSpeed * SpeedMult, false);
+                return;
+            }
+            if(examData.StrafeSpeed <= 0f || distance < 0.1f) return;
+
+            // Around him, changing side now and then or when something is in the way; too near, it opens the circle a little
+            Vector3 inward = toTarget / distance;
+            Vector3 side = Vector3.Cross(Vector3.up, inward) * circling;
+            EnemyPathfinder paths = EnemyPathfinder.Current;
+            bool blocked = paths != null && paths.IsReady && !paths.IsLineFree(transform.position, transform.position + side * 1.6f);
+            if(blocked || IsDetouring || Time.time >= nextTurn)
+            {
+                if(Time.time >= nextTurn || blocked) circling = -circling;
+                nextTurn = Time.time + Random.Range(1.6f, 3.6f);
+                side = Vector3.Cross(Vector3.up, inward) * circling;
+            }
+            float wanted = examData.FollowDistance * 0.7f;
+            Vector3 way = side + inward * Mathf.Clamp((distance - wanted) * 0.35f, -0.6f, 0.6f);
+            MoveTowards(transform.position + way, examData.StrafeSpeed * SpeedMult, false);
+        }
+
+        // ---------- the charge ----------
+
+        private bool CanCharge()
+        {
+            if(rb == null || !HasFreeWay()) return false;
+            float distance = DistanceToTarget();
+            return distance > ChargeNearest && distance < ChargeFarthest;
+        }
+
+        private void UpdateCharge()
+        {
+            if(IsDead || IsFrozen || IsLaunched || IsPinned || target == null)
+            {
+                EndCharge();
+                return;
+            }
+
+            chargeClock += Time.deltaTime * SpeedMult;
+            if(chargeClock < examData.ChargeWindup)
+            {
+                // Leaning back: the last moment to see where he is going
+                Stop();
+                Vector3 toTarget = AimPoint(transform.position, examData.ChargeSpeed) - transform.position;
+                toTarget.y = 0f;
+                if(toTarget.sqrMagnitude > 0.01f) chargeDirection = toTarget.normalized;
+                return;
+            }
+            if(chargeClock >= examData.ChargeWindup + examData.ChargeTime)
+            {
+                EndCharge();
+                return;
+            }
+
+            EnemyPathfinder paths = EnemyPathfinder.Current;
+            if(paths != null && paths.IsReady && !paths.IsLineFree(transform.position, transform.position + chargeDirection * 1.4f))
+            {
+                EndCharge();    // a wall
+                return;
+            }
+            rb.linearVelocity = chargeDirection * examData.ChargeSpeed + Vector3.up * rb.linearVelocity.y;
+            HitWithCharge();
+        }
+
+        private void HitWithCharge()
+        {
+            Vector3 toTarget = target.position - transform.position;
+            if(chargeHit || Mathf.Abs(toTarget.y) > 1.6f) return;
+            toTarget.y = 0f;
+            if(toTarget.magnitude > ChargeReach) return;
+
+            chargeHit = true;
+            target.GetComponentInParent<IDamageable>()?.TakeDamage(examData.ChargeDamage);
+            PlayerController player = target.GetComponentInParent<PlayerController>();
+            if(player != null) player.Knockback(chargeDirection * examData.ChargeKnockback + Vector3.up * 5f);
+            EndCharge();
+        }
+
+        private void EndCharge()
+        {
+            chargeClock = -1f;
+            restUntil = Time.time + ChargeRest;
+            nextPatternTime = Time.time + AttackInterval * 0.6f;
+            Stop();
+        }
+
+        // ---------- aiming ahead ----------
+
+        private void TrackTarget()
+        {
+            if(target == null || Time.deltaTime <= 0f) return;
+            Vector3 velocity = (target.position - lastTargetPosition) / Time.deltaTime;
+            lastTargetPosition = target.position;
+            velocity.y = 0f;
+            if(velocity.sqrMagnitude > 900f) velocity = Vector3.zero;    // first frame, or teleported to a checkpoint
+            targetVelocity = Vector3.Lerp(targetVelocity, velocity, 1f - Mathf.Exp(-6f * Time.deltaTime));
+        }
+
+        /// <summary>Where the player will be when something this fast gets there from 'from'.</summary>
+        private Vector3 AimPoint(Vector3 from, float speed)
+        {
+            float lead = examData.Lead(isPhaseTwo);
+            if(lead <= 0f || speed <= 0f) return target.position;
+            float flight = Mathf.Min(1.2f, Vector3.Distance(from, target.position) / speed);
+            return target.position + targetVelocity * (flight * lead);
         }
 
         private void UpdatePhase()
@@ -77,18 +214,29 @@ namespace PhysicsThief.Enemies
             isPhaseTwo = true;
             nextPatternTime = Mathf.Min(nextPatternTime, Time.time + AttackInterval);
             PhaseChanged?.Invoke(2);
+            CallForHelp(examData.HelperPrefabs());
         }
 
         public override void Attack()
         {
             if(IsDead || target == null || firePoint == null) return;
             if(DistanceToTarget() > data.AttackRange) return; 
-            if(Time.time<nextPatternTime) return;
+            if(Time.time<nextPatternTime || IsCharging) return;
             bool byHand = thrower != null && thrower.IsRigged;
             if(byHand && thrower.IsBusy) return;
 
             int grade = CurrentGrade;
             BossAttackPattern pattern = NextPattern();
+            if(pattern == BossAttackPattern.Charge)
+            {
+                if(CanCharge())
+                {
+                    chargeClock = 0f;
+                    chargeHit = false;
+                    return;
+                }
+                pattern = BossAttackPattern.Spread;     // too far, too near, or a wall between them
+            }
             if(byHand)
             {
                 AttackByHand(pattern, grade);
@@ -157,6 +305,7 @@ namespace PhysicsThief.Enemies
 
             number.Launch(direction, gameObject, examData.GradeDamage(grade));
             thrower.SmoothFlight(number, heldRotation);
+            PlayShot(SfxKeys.ShootGrade, position);
         }
 
         private IEnumerator IgnoreBodyFor(Projectile number, float seconds)
@@ -245,7 +394,7 @@ namespace PhysicsThief.Enemies
         private Vector3 AimDirectionFrom(Vector3 from)
         {
             if(target == null) return FlatForward();
-            Vector3 aimPoint = target.position + Vector3.up*eyeHeight;
+            Vector3 aimPoint = AimPoint(from, ProjectileSpeed) + Vector3.up*eyeHeight;
             return (aimPoint- from).normalized;
         }
 
@@ -266,6 +415,7 @@ namespace PhysicsThief.Enemies
             }
             volley.Clear();
             volleyDirections.Clear();
+            PlayShot(SfxKeys.ShootGrade, firePoint.position);
         }
 
         public void IgnoreCollisionsWithinVolley()

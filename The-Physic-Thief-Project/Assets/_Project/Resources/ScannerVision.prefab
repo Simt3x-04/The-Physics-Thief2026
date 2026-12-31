@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5120938475610293847
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6638201947562810394}
+  - component: {fileID: 3345718290461523987}
+  m_Layer: 0
+  m_Name: ScannerVision
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6638201947562810394
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5120938475610293847}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3345718290461523987
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5120938475610293847}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29da5496cf004a67af44f3945a1dccd3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.UI.ScannerVision
+  opacity: 1
+  zoom: 6
+  fadeTime: 0.2
+  ringSpeed: 1
+  tintColor: {r: 0.27, g: 0.67, b: 1, a: 0.05}
+  edgeColor: {r: 0.18, g: 0.6, b: 1, a: 0.3}
+  lineColor: {r: 0.63, g: 0.88, b: 1, a: 0.03}
+  ringColor: {r: 0.8, g: 0.96, b: 1, a: 0.55}
+  edges: {fileID: 2800000, guid: 91b8d31c46144f6fbe00d639f90326cc, type: 3}
+  scaleRing: {fileID: 2800000, guid: aaaa2c967d0c482d9faa60e1e7a96802, type: 3}
+  arcsRing: {fileID: 2800000, guid: 02d4c2b2b674491db2121d4680fb269f, type: 3}
+  dashesRing: {fileID: 2800000, guid: 7995ba3a41744927aa6bf720f89add0e, type: 3}
+  wave: {fileID: 2800000, guid: 62f56ca338014d1786ab2d1fc54f3de2, type: 3}

@@ -84,7 +84,8 @@ namespace PhysicsThief.Enemies
             return go;
         }
 
-        private static Material GetMaterial()
+        /// <summary>Soft white puff, also used by the smoke of the biplane (SmokeTrail).</summary>
+        public static Material GetMaterial()
         {
             if (material != null) return material;
             // Sprites/Default: alpha-blended, unlit, uses the particle colors, always included in builds.

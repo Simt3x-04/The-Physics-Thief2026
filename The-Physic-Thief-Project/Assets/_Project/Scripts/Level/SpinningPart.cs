@@ -15,6 +15,9 @@ namespace PhysicsThief.Level
         [Tooltip("Distance from the axis to the rim, in meters.")]
         [SerializeField, Min(0.05f)] private float radius = 1f;
 
+        /// <summary>Set by a prop that moves around (MovingProp): 1 = the rim turns at the Velocity of the object, 0 = still.</summary>
+        public float SpeedScale { get; set; } = 1f;
+
         private PhysicalObject physObj;
 
         private void Awake()
@@ -25,7 +28,7 @@ namespace PhysicsThief.Level
         private void Update()
         {
             if (physObj == null) return;
-            float degreesPerSecond = physObj.GetValue(AttributeType.Velocity) / radius * Mathf.Rad2Deg;
+            float degreesPerSecond = physObj.GetValue(AttributeType.Velocity) * SpeedScale / radius * Mathf.Rad2Deg;
             transform.Rotate(axis, degreesPerSecond * Time.deltaTime, Space.Self);
         }
     }

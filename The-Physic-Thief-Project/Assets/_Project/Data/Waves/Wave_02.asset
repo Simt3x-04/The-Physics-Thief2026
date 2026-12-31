@@ -13,7 +13,11 @@ MonoBehaviour:
   m_Name: Wave_02
   m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.WaveData
   displayName: Wave 2
-  maxAliveEnemies: 5
+  maxAliveEnemies: 0
+  spawnTogether: 1
+  spawnDistance: 28
+  spawnWindow: 7.5
+  breakBefore: 30
   groups:
   - enemyPrefab: {fileID: 8413676381993560313, guid: 15a7fecb3c4bf194f82d77ed57fc05a4, type: 3}
     count: 2

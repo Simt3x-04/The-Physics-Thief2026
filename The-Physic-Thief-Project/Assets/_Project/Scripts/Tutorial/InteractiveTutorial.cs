@@ -105,13 +105,14 @@ namespace PhysicsThief.Tutorial
             view.SetVisible(playing && !finished);
             if (!playing || finished) return;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // DEBUG: T completes the whole tutorial at once. Not in the final build.
+            // T skips the whole tutorial (it is written under the card).
             if (Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame && Time.timeScale > 0f)
             {
-                DebugSkip();
+                Skip();
                 return;
             }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             // DEBUG: N skips the current stage only. Not in the final build.
             if (Keyboard.current != null && Keyboard.current.nKey.wasPressedThisFrame && Time.timeScale > 0f && !completing)
             {
@@ -129,7 +130,7 @@ namespace PhysicsThief.Tutorial
             Keyboard kb = Keyboard.current;
             if (kb == null || Time.timeScale <= 0f) return;
 
-            player.Tick(kb);
+            player.Tick();
             Stage.Maintain?.Invoke();
             RotateTips();
 
@@ -149,7 +150,7 @@ namespace PhysicsThief.Tutorial
         {
             if (stageIndex + 1 >= stages.Count)
             {
-                DebugSkip();
+                Skip();
                 return;
             }
             target.Remove();   // the still carrot, if this was the fight stage
@@ -157,17 +158,17 @@ namespace PhysicsThief.Tutorial
             ShowStage(stageIndex + 1);
         }
 
-        /// <summary>DEBUG: ends the tutorial now, from any stage, and removes its enemies. The real game starts.</summary>
-        private void DebugSkip()
+#endif
+
+        /// <summary>Ends the tutorial now, from any stage, and removes its enemies: the real game starts.</summary>
+        private void Skip()
         {
             StopAllCoroutines();
             target.Remove();
             wave.Cancel();
             finished = true;
             view.SetVisible(false);
-            Debug.Log("[InteractiveTutorial] Tutorial skipped (debug key).", this);
         }
-#endif
 
         private void ShowStage(int index)
         {

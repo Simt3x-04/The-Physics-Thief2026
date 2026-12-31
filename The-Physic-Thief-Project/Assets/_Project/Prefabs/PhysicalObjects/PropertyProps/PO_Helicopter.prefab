@@ -102,13 +102,44 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7092868556866568492, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 307327218922701094}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6021947735106648325}
   m_SourcePrefab: {fileID: 100100000, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
 --- !u!4 &7195220168516988511 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7092868556866568492, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
   m_PrefabInstance: {fileID: 122829469269340019}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &8481567686559871976 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8358949325676125339, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
+  m_PrefabInstance: {fileID: 122829469269340019}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6021947735106648325
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8481567686559871976}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34273e9402b44654bce1a570e1b37a2f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsThief::PhysicsThief.Level.HelicopterFlight
+  cruiseSpeed: 5
+  maxSpeed: 12
+  acceleration: 4
+  freezeTemperature: 0
+  flightHeight: 5
+  roamRadius: 60
+  clearance: 4
+  climbSpeed: 2
+  turnSpeed: 90
+  forwardLean: 8
+  turnLean: 12
 --- !u!1001 &272855936451684045
 PrefabInstance:
   m_ObjectHideFlags: 0

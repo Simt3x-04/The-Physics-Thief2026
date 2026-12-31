@@ -11,7 +11,7 @@ namespace PhysicsThief.Tutorial
     /// <summary>
     /// The tutorial card on the left of the screen, built from code: a "TUTORIAL" label, the stage title, one row per task
     /// (key caps + action + detail) and a hint at the bottom. Every key cap fills up with white as its task progresses and
-    /// pops when it is full; finished rows are dimmed.
+    /// pops when it is full; finished rows are dimmed. A small panel under the card says how to skip the tutorial.
     ///
     /// Look: same family as the HUD scanner panel (rounded dark-navy card, BBH Bogle in upper case with wide spacing) and
     /// the briefcase slots (rounded grey caps). Colours, sizes and timings are the constants below.
@@ -52,6 +52,8 @@ namespace PhysicsThief.Tutorial
         private const float FooterHeight = 84f;
         private const float CapHeight = 46f;
         private const float CapGap = 8f;
+        private const float SkipHeight = 62f;       // "Press T to skip the tutorial"
+        private const float SkipGap = 12f;
         private const float PopSeconds = 0.25f;
         private const float DoneRowAlpha = 0.5f;
         private const float FadeInSeconds = 0.6f;
@@ -134,6 +136,20 @@ namespace PhysicsThief.Tutorial
             hintRect.pivot = new Vector2(0.5f, 0f);
             hintRect.anchoredPosition = new Vector2(0f, HintBottom);
             hintRect.sizeDelta = new Vector2(-Pad * 2f, HintHeight);
+
+            // Under the card, so it moves and fades together with it.
+            RectTransform skip = Rounded("Skip", card, PanelColor, 1.6f);
+            skip.anchorMin = Vector2.zero;
+            skip.anchorMax = new Vector2(1f, 0f);
+            skip.pivot = new Vector2(0.5f, 1f);
+            skip.anchoredPosition = new Vector2(0f, -SkipGap);
+            skip.sizeDelta = new Vector2(0f, SkipHeight);
+            CreateCap(skip, "T", Pad, CapHeight);
+            TextMeshProUGUI skipText = Text("Text", skip, "Press T to skip the tutorial", SmallTextSize, TextColor, TextAlignmentOptions.MidlineLeft);
+            skipText.characterSpacing = 3f;
+            ShrinkToFit(skipText, MinSmallTextSize);
+            Stretch(skipText.rectTransform, Pad + CapHeight + 16f, 0f, 1f);
+            skipText.rectTransform.offsetMax = new Vector2(-Pad, 0f);
 
             // Closing message, big and in the middle of the screen (hidden until ShowWellDone gets one).
             RectTransform bannerRect = Rounded("Banner", root.transform, PanelColor, 1.2f);

@@ -9,8 +9,8 @@ namespace PhysicsThief.Tutorial
     ///
     /// Stage 1 - Movement: W A S D (each key once), Space (jump), Shift held while moving (sprint), C held (crouch).
     /// Stage 2 - Copy properties: right click held on an object (scan), then a number key that really copies a property
-    ///           into the briefcase, and X that really trashes a property.
-    /// Stage 3 - Paste properties: left click that really pastes a property onto an object, and a Velocity pasted with
+    ///           into the briefcase, and one discarded from the open briefcase (X).
+    /// Stage 3 - Paste properties: a slot selected with its number, then left click that really pastes a property onto an object, and a Velocity pasted with
     ///           hold, aim and release.
     /// Stage 4 - Combo: two full slots selected together (number keys, not scanning), then pasted with one click.
     /// Stage 5 - Fight: a still carrot (TutorialTarget) appears in front of the player, who hits it with launched objects
@@ -53,21 +53,23 @@ namespace PhysicsThief.Tutorial
         // copying = a number pressed while scanning, and the property really landed in the briefcase.
         private static TutorialStage Copy(TutorialPlayerEvents player)
         {
-            var stage = new TutorialStage { Title = "Copy properties", Hint = "Copy a property, then trash it" };
+            var stage = new TutorialStage { Title = "Copy properties", Hint = "Copy a property, then discard it" };
             stage.Tasks.Add(new HoldTask("Scan", new[] { "RMB" }, "Hold on an object", ScanHoldSeconds,
                 kb => player.IsScanningSomething));
             stage.Tasks.Add(new ConditionTask("Copy", new[] { "1-5" }, "Press a number while scanning",
                 () => player.Copied > 0));
-            stage.Tasks.Add(new ConditionTask("Remove", new[] { "X" }, "Trash the active slot",
+            stage.Tasks.Add(new ConditionTask("Discard", new[] { "X" }, "Open the bag, click a property",
                 () => player.Trashed > 0));
             return stage;
         }
 
         // Pasting = left click on an object with a property in the briefcase (for a Velocity it happens on release, once
-        // the object has been launched). The briefcase may be empty after the trash of stage 2, hence the hint.
+        // the object has been launched). The briefcase may be empty after the discard of stage 2, hence the hint.
         private static TutorialStage Paste(TutorialPlayerEvents player)
         {
             var stage = new TutorialStage { Title = "Paste properties", Hint = "Copy a property, paste it on another object" };
+            stage.Tasks.Add(new ConditionTask("Select", new[] { "1-5" }, "Pick a full slot, not scanning",
+                () => player.SelectedFullSlots > 0 || player.Pasted > 0));
             stage.Tasks.Add(new ConditionTask("Paste", new[] { "LMB" }, "Click on an object",
                 () => player.Pasted > 0));
             stage.Tasks.Add(new ConditionTask("Launch", new[] { "LMB" }, "Velocity: hold, aim, release",
@@ -79,7 +81,7 @@ namespace PhysicsThief.Tutorial
         private static TutorialStage Combo(TutorialPlayerEvents player)
         {
             var stage = new TutorialStage { Title = "Combo", Hint = "Paste several properties at once" };
-            stage.Tasks.Add(new ConditionTask("Select", new[] { "1-5" }, "Select two full slots, no scan",
+            stage.Tasks.Add(new ConditionTask("Select", new[] { "1-5" }, "Select two different properties",
                 () => player.SelectedFullSlots >= 2));
             stage.Tasks.Add(new ConditionTask("Combine", new[] { "LMB" }, "Paste them on one object",
                 () => player.Combos > 0));

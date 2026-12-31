@@ -46,6 +46,11 @@ namespace PhysicsThief.Player
 
         private float currentSpeed;
 
+        // Being thrown back (see Knockback): fades out by itself, and meanwhile walking counts less.
+        private const float KnockbackFade = 16f;        // m/s lost every second
+        private const float FullControlBelow = 4f;      // from this speed down the player is taking back control
+        private Vector3 knockbackVelocity;
+
         [Header("First Person Camera")]
         [Tooltip("Anchor for the eye position. Drag in the head bone (e.g. mixamorig:Head), or create an empty object under the head, between the eyes. Leave empty to use the height / forward values below.")]
         public Transform eyeAnchor;
@@ -276,8 +281,11 @@ namespace PhysicsThief.Player
 
             playerVelocity.y += gravityValue * Time.deltaTime;
 
+            float control = 1f - Mathf.Clamp01(knockbackVelocity.magnitude / FullControlBelow);
+
             // One single Move per frame: isGrounded reports the last call, so walking and falling go together.
-            controller.Move((move * currentSpeed + playerVelocity) * Time.deltaTime);
+            controller.Move((move * currentSpeed * control + knockbackVelocity + playerVelocity) * Time.deltaTime);
+            FadeKnockback();
         }
 
         void LateUpdate()
@@ -426,6 +434,7 @@ namespace PhysicsThief.Player
             controller.enabled = true;
 
             playerVelocity = Vector3.zero;
+            knockbackVelocity = Vector3.zero;
             if (isSliding || isCrouching) EndSlide();
             if (healthComp != null) healthComp.ResetHealth();
         }
@@ -457,7 +466,21 @@ namespace PhysicsThief.Player
             if (groundedPlayer && playerVelocity.y < 0f) playerVelocity.y = 0f;
 
             playerVelocity.y += gravityValue * Time.deltaTime;
-            controller.Move(playerVelocity * Time.deltaTime);
+            controller.Move((knockbackVelocity + playerVelocity) * Time.deltaTime);
+            FadeKnockback();
+        }
+
+        /// <summary>Throws Gino back (the toy car running into him). The horizontal part fades out in about half a second.</summary>
+        public void Knockback(Vector3 velocity)
+        {
+            knockbackVelocity = new Vector3(velocity.x, 0f, velocity.z);
+            playerVelocity.y = velocity.y;
+            coyoteTimer = 0f;   // no jump while he is being thrown
+        }
+
+        private void FadeKnockback()
+        {
+            knockbackVelocity = Vector3.MoveTowards(knockbackVelocity, Vector3.zero, KnockbackFade * Time.deltaTime);
         }
 
         /// <summary>TODO: Disable input, play the death TTS voice line, and notify the `GameManager`.</summary>

@@ -48,10 +48,12 @@ public static class HandsPreviewTool
         File.WriteAllText("Temp/hands_preview.txt", sb.ToString());
     }
 
-    [MenuItem("Tools/Hands/Preview/Copy 0.5 (bag open)")] static void C05() => Preview(FirstPersonHandsAction.ActionType.Copy, 0.5f);
-    [MenuItem("Tools/Hands/Preview/Copy 0.8 (grab)")] static void C08() => Preview(FirstPersonHandsAction.ActionType.Copy, 0.8f);
-    [MenuItem("Tools/Hands/Preview/Copy 1.2 (into bag)")] static void C12() => Preview(FirstPersonHandsAction.ActionType.Copy, 1.2f);
-    [MenuItem("Tools/Hands/Preview/Paste 1.2 (release)")] static void P12() => Preview(FirstPersonHandsAction.ActionType.Paste, 1.2f);
+    [MenuItem("Tools/Hands/Preview/Copy 0.2 (hand out)")] static void C02() => Preview(FirstPersonHandsAction.ActionType.Copy, 0.2f);
+    [MenuItem("Tools/Hands/Preview/Copy 0.5 (light going in)")] static void C05() => Preview(FirstPersonHandsAction.ActionType.Copy, 0.5f);
+    [MenuItem("Tools/Hands/Preview/Copy 0.8 (closing)")] static void C08() => Preview(FirstPersonHandsAction.ActionType.Copy, 0.8f);
+    [MenuItem("Tools/Hands/Preview/Paste 0.4 (light going out)")] static void P04() => Preview(FirstPersonHandsAction.ActionType.Paste, 0.4f);
+    [MenuItem("Tools/Hands/Preview/Aim 0.6 (ball of energy)")] static void A06() => Preview(FirstPersonHandsAction.ActionType.Aim, 0.6f);
+    [MenuItem("Tools/Hands/Preview/Discard 0.8 (open briefcase)")] static void D08() => Preview(FirstPersonHandsAction.ActionType.Discard, 0.8f);
 
     [MenuItem("Tools/Hands/Preview/Restore Pose (reload scene)")]
     static void Restore()

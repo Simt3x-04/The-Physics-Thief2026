@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Audio;
 using System.Collections;
 
 namespace PhysicsThief.Enemies
@@ -77,7 +78,7 @@ namespace PhysicsThief.Enemies
 
         private void FixedUpdate()
         {
-            if (rb == null || IsDead) return;
+            if (rb == null || IsDead || IsEmerging) return;
             if (IsFrozen || IsPinned)
             {
                 rb.useGravity = true;   // frozen or too heavy: the wings stall and it falls (GDD 4.2)
@@ -126,6 +127,7 @@ namespace PhysicsThief.Enemies
             PoisonDart dart = Instantiate(hornetData.VenomDartPrefab, firePoint.position, firePoint.rotation);
             Vector3 direction = ((target.position + Vector3.up * eyeHeight) - firePoint.position).normalized;
             dart.Launch(direction, hornetData.AttackDamage, hornetData.PoisonDps, hornetData.PoisonDuration, gameObject);
+            PlayShot(SfxKeys.ShootDart, firePoint.position);
         }
 
         

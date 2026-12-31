@@ -54,12 +54,40 @@ namespace PhysicsThief.Audio
             if (Instance != null) Instance.PlaySpatialSFX(clipKey, position);
         }
 
+        /// <summary>Like PlayAt, for a sound that is heard only near it: full volume up to 'near' meters, silent from 'far' on.</summary>
+        public static void PlayNear(string clipKey, Vector3 position, float near, float far)
+        {
+            if (Instance != null) Instance.PlayEntry(clipKey, 0f, position, near, far);
+        }
+
         /// <summary>Plays 'clip' at a point of the world, or the sound of 'fallbackKey' if the clip is not assigned.</summary>
         public static void PlayClipAt(AudioClip clip, string fallbackKey, Vector3 position)
         {
             if (Instance == null) return;
             if (clip != null) Instance.PlayClip(clip, 1f, 1f, position);
             else Instance.PlaySpatialSFX(fallbackKey, position);
+        }
+
+        /// <summary>
+        /// A looping sound that stays on 'parent' until it is destroyed (an engine): full volume up to 'near' meters,
+        /// silent from 'far' on. Null if there is no clip or it is muted in the library.
+        /// </summary>
+        public static AudioSource AttachLoop(string clipKey, Transform parent, float near, float far)
+        {
+            if (Instance == null || !Instance.audioLibrary.TryGetSfx(clipKey, out SfxEntry entry)) return null;
+            AudioClip clip = entry.RandomClip();
+            if (clip == null || entry.Volume <= 0f) return null;
+
+            AudioSource source = Instance.CreateSource(clipKey);
+            source.transform.SetParent(parent, false);
+            source.minDistance = near;
+            source.maxDistance = far;
+            source.spatialBlend = 1f;
+            source.loop = true;
+            source.clip = clip;
+            source.volume = entry.Volume;
+            source.Play();
+            return source;
         }
 
         public static void SetMusic(MusicTrackId track)
@@ -207,14 +235,14 @@ namespace PhysicsThief.Audio
             }
         }
 
-        private void PlayEntry(string clipKey, float pitchVariation, Vector3? position)
+        private void PlayEntry(string clipKey, float pitchVariation, Vector3? position, float near = MinDistance, float far = MaxDistance)
         {
             if (!audioLibrary.TryGetSfx(clipKey, out SfxEntry entry)) return;
             float pitch = entry.RandomPitch() + Random.Range(-pitchVariation, pitchVariation);
-            PlayClip(entry.RandomClip(), entry.Volume, pitch, position);
+            PlayClip(entry.RandomClip(), entry.Volume, pitch, position, near, far);
         }
 
-        private void PlayClip(AudioClip clip, float volume, float pitch, Vector3? position)
+        private void PlayClip(AudioClip clip, float volume, float pitch, Vector3? position, float near = MinDistance, float far = MaxDistance)
         {
             if (clip == null || volume <= 0f) return;   // no clip yet, or muted in the library
             if (position.HasValue && Time.timeSinceLevelLoad < SettleTime) return;
@@ -222,6 +250,8 @@ namespace PhysicsThief.Audio
             AudioSource source = NextEffectSource();
             source.transform.position = position ?? Vector3.zero;
             source.spatialBlend = position.HasValue ? 1f : 0f;
+            source.minDistance = near;      // the sources are shared: always set
+            source.maxDistance = far;
             source.clip = clip;
             source.volume = volume;
             source.pitch = pitch;

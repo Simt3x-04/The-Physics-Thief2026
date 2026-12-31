@@ -16,7 +16,7 @@ MonoBehaviour:
   icon: {fileID: 0}
   prefab: {fileID: 0}
   maxHP: 50
-  moveSpeed: 3
+  moveSpeed: 4
   damageReduction: 0
   attackDamage: 20
   attackRange: 1.5
@@ -25,6 +25,7 @@ MonoBehaviour:
   loseTargetRange: 10
   viewAngle: 120
   loseSightTime: 4
+  huntSpeed: 5
   mass: 0.01
   roamRadius: 0.5
   roamPauseTime: 0

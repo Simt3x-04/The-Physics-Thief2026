@@ -7,7 +7,7 @@ namespace PhysicsThief.UI
 {
     /// <summary>
     /// One briefcase slot in the HUD: key number, attribute picture, name, value, attribute color, and the
-    /// locked / active / paste-target states. Fields marked "Optional" can be left empty.
+    /// locked and selected states: a selected slot is bigger and lit, every other one is plain. Fields marked "Optional" can be left empty.
     /// </summary>
     public class BriefcaseSlotView : MonoBehaviour
     {
@@ -17,7 +17,7 @@ namespace PhysicsThief.UI
         [SerializeField] private TMP_Text valueLabel;
         [SerializeField] private GameObject lockedOverlay;
         [SerializeField] private GameObject activeHighlight;
-        [Tooltip("The green mark: this slot will be pasted on the next click.")]
+        [Tooltip("The mark around a selected slot: it will be pasted on the next click.")]
         [SerializeField] private GameObject selectedMark;
 
         [Header("Optional polish")]
@@ -30,8 +30,8 @@ namespace PhysicsThief.UI
         [SerializeField] private Color emptyColor = new Color(0.06f, 0.09f, 0.16f, 0.45f);
         [SerializeField] private Color filledColor = new Color(0.06f, 0.09f, 0.16f, 0.85f);
 
-        [Header("Active slot")]
-        [Tooltip("Opacity of the active-slot highlight (0 = invisible, 1 = solid). It is drawn BEHIND the texts and the icon.")]
+        [Header("Selected slot")]
+        [Tooltip("Opacity of the highlight of a selected slot (0 = invisible, 1 = solid). It is drawn BEHIND the texts and the icon.")]
         [Range(0f, 1f)]
         [SerializeField] private float activeHighlightAlpha = 0.25f;
         [SerializeField] private float activeScale = 1.12f;
@@ -78,18 +78,17 @@ namespace PhysicsThief.UI
         }
 
         /// <summary>
-        /// Empty slots are dimmed, locked slots show the padlock, the active slot is slightly enlarged and tinted.
-        /// isPasteTarget shows the green mark: the slot is selected, or it is the active slot and nothing else is selected.
+        /// Empty slots are dimmed, locked slots show the padlock, a selected slot (used by the next paste) is enlarged and lit.
         /// </summary>
         public void Render(int index, PropertyValue? content, Sprite iconSprite, Color accent,
-            bool slotUnlocked, bool isActive, bool isPasteTarget)
+            bool slotUnlocked, bool isSelected)
         {
             bool filled = slotUnlocked && content.HasValue;
 
             keyLabel.text = (index + 1).ToString();
             lockedOverlay.SetActive(!slotUnlocked);
-            activeHighlight.SetActive(slotUnlocked && isActive);
-            selectedMark.SetActive(slotUnlocked && isPasteTarget);
+            activeHighlight.SetActive(slotUnlocked && isSelected);
+            selectedMark.SetActive(slotUnlocked && isSelected);
 
             background.color = filled ? filledColor : emptyColor;
             valueLabel.text = filled ? content.Value.GetFormattedValue() : string.Empty;
@@ -114,7 +113,7 @@ namespace PhysicsThief.UI
                 nameLabel.color = accent;
             }
 
-            targetScale = slotUnlocked && isActive ? activeScale : 1f;
+            targetScale = slotUnlocked && isSelected ? activeScale : 1f;
         }
 
         // ---------- helpers ----------

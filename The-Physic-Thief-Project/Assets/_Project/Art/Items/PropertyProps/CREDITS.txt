@@ -22,3 +22,5 @@ RadarDish   "Roof Radar" by Quaternius    https://poly.pizza/m/V7XQDxF8JC
 Crystal     "Crystal" by iPoly3D       https://poly.pizza/m/BpirJ95GzN
 Shield      "Shield" by Quaternius    https://poly.pizza/m/xoHSnOjsBG
 RubberDuck  "Rubber Duck" by CreativeTrio  https://poly.pizza/m/oH3dEdlDpB
+
+Biplane     made for this game, not from Poly Pizza (no insignia)

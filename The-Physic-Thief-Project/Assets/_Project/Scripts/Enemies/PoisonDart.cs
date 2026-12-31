@@ -24,12 +24,10 @@ namespace PhysicsThief.Enemies
 
         protected override void OnHitTarget(IDamageable target, float amount)
         {
+            HealthComponent hc = target is Component c ? c.GetComponentInParent<HealthComponent>() : null;
+            if (hc != null) hc.MarkNextDamageAsPoison();
             base.OnHitTarget(target, amount);
-            if (target is Component c)
-            {
-                HealthComponent hc = c.GetComponentInParent<HealthComponent>();
-                if (hc != null) hc.PoisonDamage(poisonDps, poisonDuration);
-            }
+            if (hc != null) hc.PoisonDamage(poisonDps, poisonDuration);
         }
     }
 }

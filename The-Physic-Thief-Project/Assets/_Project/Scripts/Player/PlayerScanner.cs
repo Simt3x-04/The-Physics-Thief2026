@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using PhysicsThief.Core;
 using PhysicsThief.Properties;
@@ -7,11 +8,13 @@ namespace PhysicsThief.Player
 {
     /// <summary>
     /// Briefcase scanner (GDD 3.1). Hold right click to scan; while scanning, keys 1-5 copy the attribute of the
-    /// aimed object into the first free slot; without scanning, keys 1-5 select slots; left click pastes.
+    /// aimed object into the first free slot; without scanning, keys 1-5 select slots; left click pastes the selected ones.
+    /// X opens the briefcase to discard something (BriefcaseDiscard): meanwhile the scanner does nothing.
     /// After a copy, the same attribute of the same object is on cooldown for a few seconds (its other attributes are not),
     /// so one scan cannot fill several slots with the same value, e.g. the campfire's Temperature.
     /// When the selected slots include Velocity, pasting becomes "hold and release": hold the left click on the
     /// object, aim at where it should go, release to launch it there. It talks to the HUD only through events.
+    /// A paste empties the slots at once, but it acts on the object when its light gets there (see PasteVisual).
     /// </summary>
     public class PlayerScanner : MonoBehaviour
     {
@@ -64,6 +67,15 @@ namespace PhysicsThief.Player
         public PhysicalObject CurrentTarget { get; private set; }
         public bool IsAiming => aimTarget != null;
 
+        /// <summary>Right click is held and the scanner is looking for something to read (false in menus and while aiming).</summary>
+        public bool IsScanning => input != null && input.ScanHeld && !IsAiming && !IsGameFrozen && !BriefcaseOpen;
+
+        internal BriefcaseInventory Inventory => inventory;
+        internal PlayerInputHandler Input => input;
+
+        /// <summary>Set by BriefcaseDiscard while Gino looks into the briefcase: no scanning, selecting or pasting.</summary>
+        public bool BriefcaseOpen { get; set; }
+
         /// <summary>The object waiting for a Velocity paste while the left click is held (null otherwise).</summary>
         public PhysicalObject AimTarget => aimTarget;
 
@@ -79,11 +91,30 @@ namespace PhysicsThief.Player
         /// <summary>The selected slots were really pasted onto an object (drives the hand animation).</summary>
         public event Action OnPropertyPasted;
 
-        /// <summary>The attribute in the active slot was discarded (X key; not fired if the slot was empty).</summary>
+        /// <summary>An attribute was discarded from the open briefcase.</summary>
         public event Action OnPropertyTrashed;
 
         /// <summary>Same moment as OnPropertyPasted, with the object that received the paste (drives the blue outline).</summary>
         public event Action<PhysicalObject> OnPastedOnto;
+
+        /// <summary>
+        /// Shows a paste (the light that goes from the hands to the object) and returns the seconds until it reaches the
+        /// object: the properties act then. 'launched' = a Velocity that was aimed. Nobody shows it: they act at once.
+        /// </summary>
+        public Func<PhysicalObject, IReadOnlyList<PropertyValue>, bool, float> PasteVisual { get; set; }
+
+        /// <summary>Properties on their way to an object.</summary>
+        private class Delivery
+        {
+            public PhysicalObject target;
+            public List<PropertyValue> properties;
+            public Vector3 direction;
+            public float duration;
+            public float timeLeft;
+            public bool launched;
+        }
+
+        private readonly List<Delivery> deliveries = new List<Delivery>();
 
         /// <summary>While aiming a velocity: object position and the point it will be launched towards.</summary>
         public event Action<Vector3, Vector3> OnAimUpdated;
@@ -96,22 +127,20 @@ namespace PhysicsThief.Player
             if (input == null) input = GetComponentInParent<PlayerInputHandler>();
             // Green outline while copying, blue outline when pasting.
             if (GetComponent<CopyPasteOutline>() == null) gameObject.AddComponent<CopyPasteOutline>();
+            // X: the open briefcase.
+            if (GetComponent<BriefcaseDiscard>() == null) gameObject.AddComponent<BriefcaseDiscard>();
         }
 
         private void OnEnable()
         {
             input.NumberPressed += HandleNumber;
             input.PastePressed += HandlePaste;
-            input.TrashPressed += HandleTrash;
-            input.ScrollStepped += HandleScroll;
         }
 
         private void OnDisable()
         {
             input.NumberPressed -= HandleNumber;
             input.PastePressed -= HandlePaste;
-            input.TrashPressed -= HandleTrash;
-            input.ScrollStepped -= HandleScroll;
             if (IsAiming) EndAim();
             ReleaseLock();
         }
@@ -119,16 +148,17 @@ namespace PhysicsThief.Player
         private void Update()
         {
             if (IsGameFrozen) return;   // no scanning and no aim release while a menu is up
+            UpdateDeliveries();
 
             PhysicalObject found = null;
-            if (input.ScanHeld && !IsAiming)
+            if (IsScanning)
             {
                 found = HoldLock(ScanTarget());
             }
             else
             {
                 ReleaseLock();
-                if (input.ScanHeld) found = ScanTarget();   // aiming a velocity: the view must stay free
+                if (input.ScanHeld && !BriefcaseOpen) found = ScanTarget();   // aiming a velocity: the view must stay free
             }
             // ReferenceEquals, not !=: Unity says a destroyed object equals null, so with != the HUD would never hear
             // that the scanned object is gone (a dead enemy, a burned barrel) and its panel would stay on screen.
@@ -337,6 +367,12 @@ namespace PhysicsThief.Player
                 return false;
             }
 
+            if (!inventory.Model.HasSelection)
+            {
+                OnMessage?.Invoke(inventory.Model.IsEmpty ? "Nothing to paste - copy an attribute first" : "Select what to paste first: keys 1-5");
+                return false;
+            }
+
             if (SelectionContainsVelocity())
             {
                 if (!target.AcceptsVelocity)
@@ -350,48 +386,73 @@ namespace PhysicsThief.Player
                 OnMessage?.Invoke("Aim where it should go, then release to launch");
                 return true;
             }
-            return ApplySelected(target, Vector3.zero);
+            return ApplySelected(target, Vector3.zero, false);
         }
 
-        /// <summary>Consumes the selected slots (or the active one) and applies them to the target.</summary>
-        private bool ApplySelected(PhysicalObject target, Vector3 launchDirection)
+        /// <summary>Consumes the selected slots and sends them to the target.</summary>
+        private bool ApplySelected(PhysicalObject target, Vector3 launchDirection, bool launched)
         {
             var taken = inventory.Model.ConsumeSelected();
             if (taken.Count == 0)
             {
+                if (launched) EndVelocityAim(target);   // the slots were deselected while aiming
                 OnMessage?.Invoke("Nothing to paste - copy an attribute first");
                 return false;
             }
 
-            foreach (PropertyValue property in taken)
+            var delivery = new Delivery
             {
-                target.ApplyProperty(property.type, property.value, inventory.Model.PropertyDuration, launchDirection);
-            }
+                target = target,
+                properties = taken,
+                direction = launchDirection,
+                duration = inventory.Model.PropertyDuration,
+                launched = launched
+            };
+            if (PasteVisual != null) delivery.timeLeft = PasteVisual(target, taken, launched);
+            if (delivery.timeLeft > 0f) deliveries.Add(delivery);
+            else Deliver(delivery);
+
             OnPropertyPasted?.Invoke();
             OnPastedOnto?.Invoke(target);
             return true;
         }
 
-        /// <summary>True if the slots that the next paste would use hold a Velocity.</summary>
-        private bool SelectionContainsVelocity()
+        private void UpdateDeliveries()
         {
+            for (int i = deliveries.Count - 1; i >= 0; i--)
+            {
+                Delivery delivery = deliveries[i];
+                delivery.timeLeft -= Time.deltaTime;
+                if (delivery.timeLeft > 0f) continue;
+                deliveries.RemoveAt(i);
+                Deliver(delivery);
+            }
+        }
+
+        /// <summary>The light has reached the object: now the properties act on it.</summary>
+        private static void Deliver(Delivery delivery)
+        {
+            if (delivery.target == null) return;   // destroyed meanwhile
+            if (delivery.launched) EndVelocityAim(delivery.target);
+            foreach (PropertyValue property in delivery.properties)
+            {
+                delivery.target.ApplyProperty(property.type, property.value, delivery.duration, delivery.direction);
+            }
+        }
+
+        private bool SelectionContainsVelocity() => SelectedAttributes().Contains(AttributeType.Velocity);
+
+        /// <summary>The attributes that the next paste would use: those in the selected slots.</summary>
+        public List<AttributeType> SelectedAttributes()
+        {
+            var result = new List<AttributeType>();
             BriefcaseModel model = inventory.Model;
-
-            bool anySelected = false;
             for (int i = 0; i < model.UnlockedSlots; i++)
             {
-                if (model.IsSelected(i)) anySelected = true;
-            }
-
-            for (int i = 0; i < model.UnlockedSlots; i++)
-            {
-                bool used = anySelected ? model.IsSelected(i) : i == model.ActiveSlotIndex;
-                if (!used) continue;
-
                 PropertyValue? slot = model.GetSlot(i);
-                if (slot.HasValue && slot.Value.type == AttributeType.Velocity) return true;
+                if (model.IsSelected(i) && slot.HasValue) result.Add(slot.Value.type);
             }
-            return false;
+            return result;
         }
 
         // ---------- velocity aiming (hold and release) ----------
@@ -413,9 +474,11 @@ namespace PhysicsThief.Player
                 Vector3 direction = aimPoint - objectPosition;
                 if (direction.sqrMagnitude < 0.0001f) direction = rayOrigin.forward;
 
+                // An object that was stopped for the aim (a projectile) stays still until the velocity gets to it.
                 PhysicalObject target = aimTarget;
-                EndAim();
-                ApplySelected(target, direction.normalized);
+                aimTarget = null;
+                OnAimEnded?.Invoke();
+                ApplySelected(target, direction.normalized, true);
             }
         }
 
@@ -456,9 +519,14 @@ namespace PhysicsThief.Player
         {
             PhysicalObject released = aimTarget;
             aimTarget = null;
+            EndVelocityAim(released);
+            OnAimEnded?.Invoke();
+        }
+
+        private static void EndVelocityAim(PhysicalObject released)
+        {
             // Unity's null check: a target destroyed while aiming is not told anything.
             if (released != null && released.TryGetComponent(out IVelocityAimTarget aimed)) aimed.OnVelocityAimEnded();
-            OnAimEnded?.Invoke();
         }
 
         // ---------- input ----------
@@ -469,25 +537,29 @@ namespace PhysicsThief.Player
 
         private void HandleNumber(int index)
         {
-            if (IsGameFrozen) return;
+            if (IsGameFrozen || BriefcaseOpen) return;
 
             if (input.ScanHeld)
             {
                 CopyProperty((AttributeType)index);
             }
-            else
+            else if (!inventory.Model.ToggleSelected(index) && inventory.Model.IsSlotUnlocked(index))
             {
-                inventory.Model.SetActiveSlot(index);
-                inventory.Model.ToggleSelected(index);
+                OnMessage?.Invoke("Slot " + (index + 1) + " is empty");
             }
         }
 
-        private void HandlePaste() { if (!IsGameFrozen) PasteProperty(); }
-        private void HandleTrash()
+        private void HandlePaste() { if (!IsGameFrozen && !BriefcaseOpen) PasteProperty(); }
+
+        /// <summary>Throws away what is in the slot. False if there is nothing.</summary>
+        public bool Discard(int slot)
         {
-            if (!IsGameFrozen && inventory.Model.TrashActive()) OnPropertyTrashed?.Invoke();
+            if (!inventory.Model.Consume(slot).HasValue) return false;
+            OnPropertyTrashed?.Invoke();
+            return true;
         }
 
-        private void HandleScroll(int step) { if (!IsGameFrozen) inventory.Model.CycleActiveSlot(step); }
+        /// <summary>A short message on the HUD.</summary>
+        public void ShowMessage(string message) => OnMessage?.Invoke(message);
     }
 }

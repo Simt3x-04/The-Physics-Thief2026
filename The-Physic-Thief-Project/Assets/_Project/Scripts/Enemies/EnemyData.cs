@@ -29,6 +29,10 @@ namespace PhysicsThief.Enemies
         [SerializeField] private float loseTargetRange; // >= detectionRange
         [SerializeField] private float viewAngle;
         [SerializeField] private float loseSightTime;
+
+        [Header("Hunting (enemies of a wave)")]
+        [Tooltip("Speed (m/s) while it is coming for the player from far away. 0 = Move Speed.")]
+        [SerializeField] private float huntSpeed;
  
         [Header("Physics")]
         [SerializeField] private float mass;
@@ -42,7 +46,11 @@ namespace PhysicsThief.Enemies
         [SerializeField] private AudioClip hitSfx;
         [SerializeField] private AudioClip deathSfx;
         [SerializeField] private GameObject deathVfx;
+        [Tooltip("Meters from which its shots are not heard any more (full volume up to 3 m).")]
+        [SerializeField] private float shotSoundFar = 14f;
  
+        public const float ShotSoundNear = 3f;
+
         // Read-only public properties
         public string DisplayName => displayName;
         public Sprite Icon => icon;
@@ -60,6 +68,7 @@ namespace PhysicsThief.Enemies
         public float LoseTargetRange => loseTargetRange;
         public float ViewAngle => viewAngle;
         public float LoseSightTime => loseSightTime;
+        public float HuntSpeed => huntSpeed > 0f ? huntSpeed : moveSpeed;
  
         public float Mass => mass;
 
@@ -70,6 +79,7 @@ namespace PhysicsThief.Enemies
         public AudioClip HitSfx => hitSfx;
         public AudioClip DeathSfx => deathSfx;
         public GameObject DeathVfx => deathVfx;
+        public float ShotSoundFar => shotSoundFar;
  
         /// <summary>Returns the damage after damageReduction. Pure function, no state.</summary>
         public float ApplyDamageReduction(float incomingDamage)
@@ -90,6 +100,8 @@ namespace PhysicsThief.Enemies
             detectionRange = Mathf.Max(0f, detectionRange);
             loseTargetRange = Mathf.Max(detectionRange, loseTargetRange);
  
+            huntSpeed = Mathf.Max(0f, huntSpeed);
+            shotSoundFar = Mathf.Max(ShotSoundNear + 1f, shotSoundFar);
             mass = Mathf.Max(0.01f, mass);
  
             roamRadius = Mathf.Max(0.5f, roamRadius);

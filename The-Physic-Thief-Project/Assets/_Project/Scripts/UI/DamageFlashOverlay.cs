@@ -7,16 +7,17 @@ using UnityEngine.UI;
 namespace PhysicsThief.UI
 {
     /// <summary>
-    /// Red blood-splatter overlay on the screen edges when the player loses HP, then fades out.
+    /// Red blood-splatter overlay on the screen edges when the player loses HP, then fades out. Purple instead of red for
+    /// the stings of the hornets, and as long as their poison lasts.
     /// Creates itself automatically in any scene that has a PlayerController (no scene setup needed).
     /// It listens to the player's HealthComponent.OnHealthChanged event, like the HUD health bar does.
-    /// Texture: Resources/DamageSplatter.png (falls back to a plain red vignette if it is missing).
-    /// Editor test key: F9 (only in the Unity Editor).
+    /// Textures: Resources/DamageSplatter.png and DamageSplatterPoison.png (a plain vignette if they are missing).
     /// </summary>
     public class DamageFlashOverlay : MonoBehaviour
     {
         [Header("Look")]
         [SerializeField] private Texture2D splatterTexture;
+        [SerializeField] private Texture2D poisonTexture;
         [SerializeField] private Color tint = Color.white;
 
         [Header("Hit flash")]
@@ -42,10 +43,17 @@ namespace PhysicsThief.UI
         [Header("References (optional, found automatically)")]
         [SerializeField] private HealthComponent playerHealth;
 
-        private RawImage image;
-        private RectTransform imageRect;
-        private float flashAlpha;
-        private float holdTimer;
+        private const float TickAlpha = 0.45f;      // as far as poison and other per-frame damage build up
+
+        /// <summary>One color of splatter: the two of them come and go on their own.</summary>
+        private class Splatter
+        {
+            public RawImage image;
+            public RectTransform rect;
+            public float alpha, hold;
+        }
+
+        private Splatter blood, poison;
         private float lastHP = -1f;
         private HealthComponent subscribedTo;
 
@@ -73,7 +81,8 @@ namespace PhysicsThief.UI
         private void Awake()
         {
             BuildUI();
-            SetAlpha(0f);
+            Show(blood, 0f);
+            Show(poison, 0f);
         }
 
         private void BuildUI()
@@ -83,21 +92,31 @@ namespace PhysicsThief.UI
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = -1; // under the HUD and the death screen, over the 3D world
 
-            var imgGO = new GameObject("Splatter", typeof(RectTransform));
+            if (splatterTexture == null) splatterTexture = Resources.Load<Texture2D>("DamageSplatter");
+            if (poisonTexture == null) poisonTexture = Resources.Load<Texture2D>("DamageSplatterPoison");
+            if (splatterTexture == null) splatterTexture = MakeFallbackTexture(new Color(0.6f, 0.02f, 0.03f));
+            if (poisonTexture == null) poisonTexture = MakeFallbackTexture(new Color(0.42f, 0.05f, 0.62f));
+            poison = CreateSplatter("Poison", poisonTexture);
+            blood = CreateSplatter("Splatter", splatterTexture);    // on top: a normal hit is seen also while poisoned
+        }
+
+        private Splatter CreateSplatter(string objectName, Texture2D texture)
+        {
+            var imgGO = new GameObject(objectName, typeof(RectTransform));
             imgGO.transform.SetParent(transform, false);
-            imageRect = (RectTransform)imgGO.transform;
+            var imageRect = (RectTransform)imgGO.transform;
             imageRect.anchorMin = Vector2.zero;
             imageRect.anchorMax = Vector2.one;
             imageRect.offsetMin = Vector2.zero;
             imageRect.offsetMax = Vector2.zero;
 
-            image = imgGO.AddComponent<RawImage>();
+            RawImage image = imgGO.AddComponent<RawImage>();
             image.raycastTarget = false; // never block clicks
-            if (splatterTexture == null) splatterTexture = Resources.Load<Texture2D>("DamageSplatter");
-            image.texture = splatterTexture != null ? splatterTexture : MakeFallbackTexture();
+            image.texture = texture;
+            return new Splatter { image = image, rect = imageRect };
         }
 
-        private static Texture2D MakeFallbackTexture()
+        private static Texture2D MakeFallbackTexture(Color color)
         {
             const int w = 128, h = 64;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -109,7 +128,7 @@ namespace PhysicsThief.UI
                 float dy = (y / (h - 1f) - 0.5f) * 2f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy);
                 float a = Mathf.Clamp01((r - 0.6f) / 0.6f);
-                tex.SetPixel(x, y, new Color(0.6f, 0.02f, 0.03f, a * a));
+                tex.SetPixel(x, y, new Color(color.r, color.g, color.b, a * a));
             }
             tex.Apply();
             return tex;
@@ -148,33 +167,40 @@ namespace PhysicsThief.UI
             if (lost <= 0f)
             {
                 // Healed or respawned at full HP: clear the screen.
-                if (current >= max) { flashAlpha = 0f; holdTimer = 0f; }
+                if (current >= max) blood.alpha = blood.hold = poison.alpha = poison.hold = 0f;
                 return;
             }
 
+            Splatter splatter = subscribedTo.LastDamageWasPoison ? poison : blood;
             float fraction = lost / Mathf.Max(1f, max);
             if (lost < smallTickThreshold)
             {
-                // Poison and other per-frame damage: gentle tint that builds up a little.
-                flashAlpha = Mathf.Min(0.45f, flashAlpha + fraction * alphaPerMaxHpLost * 3f);
-                holdTimer = Mathf.Max(holdTimer, 0.05f);
+                // Poison and other per-frame damage: gentle tint that builds up a little. A stronger flash fades down to it.
+                if (splatter.alpha > TickAlpha) return;
+                splatter.alpha = Mathf.Min(TickAlpha, splatter.alpha + fraction * alphaPerMaxHpLost * 3f);
+                splatter.hold = Mathf.Max(splatter.hold, 0.05f);
             }
             else
             {
-                Flash(Mathf.Clamp01(minHitAlpha + fraction * alphaPerMaxHpLost));
+                Flash(splatter, minHitAlpha + fraction * alphaPerMaxHpLost);
             }
         }
 
         /// <summary>Show the splatter at the given strength (0-1). Can be called from other scripts too.</summary>
-        public void Flash(float strength = 1f)
+        public void Flash(float strength = 1f) => Flash(blood, strength);
+
+        private void Flash(Splatter splatter, float strength)
         {
-            flashAlpha = Mathf.Max(flashAlpha, Mathf.Clamp01(strength));
-            holdTimer = holdTime;
-            if (imageRect != null) imageRect.localScale = Vector3.one * punchScale;
+            splatter.alpha = Mathf.Max(splatter.alpha, Mathf.Clamp01(strength));
+            splatter.hold = holdTime;
+            splatter.rect.localScale = Vector3.one * punchScale;
         }
 
         [ContextMenu("Test Flash")]
         private void TestFlash() => Flash(1f);
+
+        [ContextMenu("Test Poison Flash")]
+        private void TestPoisonFlash() => Flash(poison, 1f);
 
         private void Update()
         {
@@ -183,11 +209,8 @@ namespace PhysicsThief.UI
             // Unscaled so it still fades if the game is paused right after a hit.
             float dt = Time.unscaledDeltaTime;
 
-            if (holdTimer > 0f) holdTimer -= dt;
-            else if (flashAlpha > 0f) flashAlpha = Mathf.Max(0f, flashAlpha - dt / Mathf.Max(0.01f, fadeTime));
-
-            if (imageRect != null)
-                imageRect.localScale = Vector3.Lerp(imageRect.localScale, Vector3.one, 1f - Mathf.Exp(-12f * dt));
+            Fade(blood, dt);
+            Fade(poison, dt);
 
             float lowFloor = 0f;
             if (subscribedTo != null && !subscribedTo.IsDead && lowHealthFraction > 0f)
@@ -200,16 +223,24 @@ namespace PhysicsThief.UI
                 }
             }
 
-            SetAlpha(Mathf.Max(flashAlpha, lowFloor));
+            Show(blood, Mathf.Max(blood.alpha, lowFloor));
+            Show(poison, poison.alpha);
         }
 
-        private void SetAlpha(float a)
+        private void Fade(Splatter splatter, float dt)
         {
-            if (image == null) return;
+            if (splatter.hold > 0f) splatter.hold -= dt;
+            else if (splatter.alpha > 0f) splatter.alpha = Mathf.Max(0f, splatter.alpha - dt / Mathf.Max(0.01f, fadeTime));
+
+            splatter.rect.localScale = Vector3.Lerp(splatter.rect.localScale, Vector3.one, 1f - Mathf.Exp(-12f * dt));
+        }
+
+        private void Show(Splatter splatter, float a)
+        {
             Color c = tint;
             c.a = tint.a * a;
-            image.color = c;
-            image.enabled = a > 0.001f;
+            splatter.image.color = c;
+            splatter.image.enabled = a > 0.001f;
         }
     }
 }

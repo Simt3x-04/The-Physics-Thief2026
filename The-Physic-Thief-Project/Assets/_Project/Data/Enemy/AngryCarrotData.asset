@@ -25,6 +25,7 @@ MonoBehaviour:
   loseTargetRange: 18
   viewAngle: 110
   loseSightTime: 3
+  huntSpeed: 4.5
   mass: 0.01
   roamRadius: 6
   roamPauseTime: 1
@@ -33,7 +34,7 @@ MonoBehaviour:
   deathSfx: {fileID: 0}
   deathVfx: {fileID: 0}
   chargeSpeed: 6
-  chargeCooldown: 3
+  chargeCooldown: 1.8
   dashTurnSpeed: 90
   dashDuration: 3
   meleeHalfAngle: 60

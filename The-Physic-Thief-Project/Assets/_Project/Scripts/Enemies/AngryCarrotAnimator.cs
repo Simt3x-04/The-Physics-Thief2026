@@ -103,7 +103,8 @@ namespace PhysicsThief.Enemies
 
         private void Start()
         {
-            if (playSpawnOnStart) PlaySpawn();
+            // A whole wave comes out of the ground by itself (GroundEmergence)
+            if (playSpawnOnStart && !carrot.IsEmerging) PlaySpawn();
         }
 
         private void LateUpdate()

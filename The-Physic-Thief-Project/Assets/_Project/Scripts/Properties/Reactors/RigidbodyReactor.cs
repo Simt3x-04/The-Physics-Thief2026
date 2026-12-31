@@ -49,7 +49,8 @@ namespace PhysicsThief.Properties.Reactors
             hoverPosition = rb.position;
             baseVelocity = physObj.GetBaseValue(AttributeType.Velocity);
             cruiseDirection = transform.forward;
-            rb.maxLinearVelocity = maxVelocity;
+            // Never below what can be pasted, or the fastest velocities would be cut.
+            rb.maxLinearVelocity = Mathf.Max(maxVelocity, PropertyRules.MaxValue(AttributeType.Velocity));
             UpdateMass(physObj.GetValue(AttributeType.Mass));   // start from the object's base mass
         }
 

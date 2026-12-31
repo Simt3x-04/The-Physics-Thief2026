@@ -149,7 +149,7 @@ namespace PhysicsThief.Tests
             PlayerController player = CreatePlayer(Origin, out BriefcaseModel model, out BriefcaseInventory inventory);
             CreateItem<DurationUpgradeItem>(Origin + Vector3.forward * 10f).OnCollect(player);
 
-            // A scanner aimed at a physical object 2 m ahead, with a Mass in the active slot. Built inactive so
+            // A scanner aimed at a physical object 2 m ahead, with a Mass in the selected slot. Built inactive so
             // PlayerScanner does not subscribe to a PlayerInputHandler that this test has no use for.
             var scannerGO = new GameObject("TestScanner");
             created.Add(scannerGO);
@@ -166,6 +166,7 @@ namespace PhysicsThief.Tests
             Physics.SyncTransforms();
 
             Assert.AreEqual(CopyResult.Success, model.TryAdd(new PropertyValue(AttributeType.Mass, 600f)));
+            Assert.IsTrue(model.ToggleSelected(0));
             Assert.IsTrue(scanner.PasteProperty(), "paste on the cube");
 
             Assert.AreEqual(4f, physical.GetDuration(AttributeType.Mass), 0.0001f, "the pasted Mass lasts 4 s, not 3 s");

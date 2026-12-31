@@ -127,6 +127,41 @@ MonoBehaviour:
     - {fileID: 8300000, guid: eaffc08f4216494d9d07da1e9578508d, type: 3}
     pitchRange: {x: 1, y: 1}
     volume: 0.6
+  - key: plane_engine
+    clips:
+    - {fileID: 8300000, guid: 479cfbfaecf54a5a8f59b7c28817bda6, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.45
+  - key: helicopter
+    clips:
+    - {fileID: 8300000, guid: 376e8d4ced4d459caca571f94b69e895, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.5
+  - key: toy_car
+    clips:
+    - {fileID: 8300000, guid: 993547401f1f497a8cb013d62f4d666e, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.55
+  - key: emerge
+    clips:
+    - {fileID: 8300000, guid: 601436ecbc2d44bc97a91ada96c13a78, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.45
+  - key: shoot_kernel
+    clips:
+    - {fileID: 8300000, guid: 83aa86967c424137958a57757c60a50a, type: 3}
+    pitchRange: {x: 0.92, y: 1.08}
+    volume: 0.45
+  - key: shoot_dart
+    clips:
+    - {fileID: 8300000, guid: 407787bbc7aa4687ad2f2f2c2b264af8, type: 3}
+    pitchRange: {x: 0.92, y: 1.08}
+    volume: 0.5
+  - key: shoot_grade
+    clips:
+    - {fileID: 8300000, guid: 13f16a1321e84290954106b29b02e72e, type: 3}
+    pitchRange: {x: 0.92, y: 1.08}
+    volume: 0.45
   voiceLines: []
   propertySounds:
   - type: 0
@@ -202,6 +237,6 @@ MonoBehaviour:
     snapshot: {fileID: 0}
   - track: 3
     clip: {fileID: 8300000, guid: 41b11e57f55b40d794475c47c175a70b, type: 3}
-    volume: 0.55
+    volume: 0.65
     crossFadeDuration: 0.6
     snapshot: {fileID: 0}

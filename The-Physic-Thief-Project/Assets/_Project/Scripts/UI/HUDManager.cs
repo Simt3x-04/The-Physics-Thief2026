@@ -230,24 +230,13 @@ namespace PhysicsThief.UI
 
             BriefcaseModel model = inventory.Model;
 
-            // The next paste uses the selected slots, or the active slot if none is selected.
-            bool anySelected = false;
-            for (int i = 0; i < slotViews.Length; i++)
-            {
-                if (model.IsSelected(i)) anySelected = true;
-            }
-
             for (int i = 0; i < slotViews.Length; i++)
             {
                 PropertyValue? content = model.GetSlot(i);
                 AttributeType type = content.HasValue ? content.Value.type : AttributeType.Mass;
                 Sprite icon = content.HasValue ? IconFor(type) : null;
 
-                bool pasteTarget = model.IsSelected(i)
-                    || (!anySelected && i == model.ActiveSlotIndex && content.HasValue);
-
-                slotViews[i].Render(i, content, icon, GetAttributeColor(type),
-                    model.IsSlotUnlocked(i), i == model.ActiveSlotIndex, pasteTarget);
+                slotViews[i].Render(i, content, icon, GetAttributeColor(type), model.IsSlotUnlocked(i), model.IsSelected(i));
             }
         }
 

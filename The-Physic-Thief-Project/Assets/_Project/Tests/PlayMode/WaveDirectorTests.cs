@@ -44,7 +44,7 @@ public class WaveDirectorTests
 
         Assert.Greater(director.GraceTimeLeft, 0f, "the grace period follows the first wave");
         yield return null;
-        Assert.AreEqual("UPGRADES 0/1, NEXT WAVE IN 0:01", warning.Text);
+        Assert.AreEqual("UPGRADES 0/1, NEXT WAVE IN 0:02", warning.Text, "grace period and countdown together");
 
         yield return Until(() => director.WarningTimeLeft > 0f);
         yield return null;
