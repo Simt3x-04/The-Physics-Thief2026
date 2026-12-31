@@ -40,6 +40,17 @@ namespace PhysicsThief.Audio
         public const string ShootKernel = "shoot_kernel";
         public const string ShootDart = "shoot_dart";
         public const string ShootGrade = "shoot_grade";
+        public const string BlackHole = "black_hole";
+        public const string BlackHoleEnd = "black_hole_end";
+        public const string IceFreeze = "ice_freeze";
+        public const string IceShatter = "ice_shatter";
+        public const string BalloonRise = "balloon_rise";
+        public const string Fireball = "fireball";
+        public const string CannonCharge = "cannon_charge";
+        public const string CannonShot = "cannon_shot";
+        public const string HeatAura = "heat_aura";
+        public const string MeltAway = "melt_away";
+        public const string CrumbleAway = "crumble_away";
     }
 
     [Serializable]

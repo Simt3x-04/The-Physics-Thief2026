@@ -9,6 +9,7 @@ namespace PhysicsThief.Player
     /// - Take: it leaves an object and is sucked into the open briefcase (copy).
     /// - Give: it comes out of the briefcase, or out of the hand, and goes into an object (paste). Several at the same time
     ///   open up like a fan.
+    /// - Fuse: two lights that turn around each other in the air, become one ray (black, of ice, of fire) and go into an object (the combos).
     /// - Ball: the energy held in the open hand while a Velocity is being aimed.
     /// - Stored: the balls of energy inside the open briefcase, one for each slot, and Throw: one of them flies away.
     /// FirstPersonHandsAction moves it along with the hands. It is drawn by the camera of the hands, so it really passes
@@ -22,6 +23,13 @@ namespace PhysicsThief.Player
         /// <summary>The same for the shot of an aimed Velocity: quicker.</summary>
         public const float ShotTravel = 0.2f;
         public const float ShotDuration = 0.46f;
+
+        /// <summary>The fusion: the two lights dance, close into one, and the ray leaves. Seconds until it arrives, and until it is over.</summary>
+        public const float FuseTravel = FuseDance + FuseMerge + FuseShot;
+        public const float FuseDuration = FuseTravel + 0.5f;
+        private const float FuseDance = 0.72f;
+        private const float FuseMerge = 0.2f;
+        private const float FuseShot = 0.22f;
 
         private const string ShaderResource = "PhysicsThiefGlow";
         private const float FarthestObject = 4f;    // the camera of the hands does not see farther than 5 m
@@ -62,7 +70,16 @@ namespace PhysicsThief.Player
             public Vector3 position;        // seen from the camera
         }
 
+        private class Fusion
+        {
+            public Stream ray;              // the one they become: where it goes, and its age from the start of the dance
+            public readonly Color[] colors = new Color[2];
+            public readonly Color[] cores = new Color[2];
+            public Color heart;
+        }
+
         private readonly List<Stream> streams = new List<Stream>();
+        private readonly List<Fusion> fusions = new List<Fusion>();
         private IReadOnlyList<StoredEnergy> stored;
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector3> uvs = new List<Vector3>();    // z = how much it covers what is behind
@@ -82,7 +99,7 @@ namespace PhysicsThief.Player
         private Material material;
 
         /// <summary>True while some light has not finished yet.</summary>
-        public bool IsBusy => streams.Count > 0;
+        public bool IsBusy => streams.Count > 0 || fusions.Count > 0;
 
         public static StolenLight Create(Transform cameraTransform, int layer)
         {
@@ -144,10 +161,34 @@ namespace PhysicsThief.Player
             stream.bend = new Vector2(side * 0.24f, (1f - side * side) * 0.14f - 0.04f);
         }
 
+        /// <summary>
+        /// Two lights leave together, turn around each other in the air and become a single ray that goes into 'target',
+        /// with the color 'heart' in the middle and 'edge' around it.
+        /// </summary>
+        public void Fuse(PhysicalObject target, Ray aim, Color first, Color second, Color edge, Color heart, float delay, bool fromHand)
+        {
+            if (target == null) return;
+            var fusion = new Fusion { ray = NewStream(target, aim, edge, delay, FuseTravel, FuseDuration), heart = Linear(heart) };
+            fusion.ray.outward = true;
+            fusion.ray.fromHand = fromHand;
+            fusion.colors[0] = Linear(first);
+            fusion.colors[1] = Linear(second);
+            fusion.cores[0] = Core(first);
+            fusion.cores[1] = Core(second);
+            fusions.Add(fusion);
+        }
+
         private Stream Add(PhysicalObject target, Ray aim, Color color, float delay, float travel, float duration)
         {
+            Stream stream = NewStream(target, aim, color, delay, travel, duration);
+            streams.Add(stream);
+            return stream;
+        }
+
+        private static Stream NewStream(PhysicalObject target, Ray aim, Color color, float delay, float travel, float duration)
+        {
             Vector3 point = PointOn(target, aim);
-            var stream = new Stream
+            return new Stream
             {
                 target = target.transform,
                 localPoint = target.transform.InverseTransformPoint(point),
@@ -159,8 +200,6 @@ namespace PhysicsThief.Player
                 duration = duration,
                 seed = Random.Range(0f, 10f)
             };
-            streams.Add(stream);
-            return stream;
         }
 
         /// <summary>Colors of the ball in the hand: the first one is the ball, the others turn around it.</summary>
@@ -196,6 +235,7 @@ namespace PhysicsThief.Player
         public void Clear()
         {
             streams.Clear();
+            fusions.Clear();
             stored = null;
             ballSize = 0f;
             if (look != null) look.enabled = false;
@@ -267,6 +307,19 @@ namespace PhysicsThief.Player
                 Vector3 place = InHandsView(stream.point);
                 if (stream.outward) Draw(stream, stream.fromHand ? hand : briefcase, place);
                 else Draw(stream, place, briefcase);
+            }
+
+            for (int i = fusions.Count - 1; i >= 0; i--)
+            {
+                Stream ray = fusions[i].ray;
+                ray.age += dt;
+                if (ray.age >= ray.duration + BurstTime)
+                {
+                    fusions.RemoveAt(i);
+                    continue;
+                }
+                if (ray.target != null) ray.point = ray.target.TransformPoint(ray.localPoint);
+                if (ray.age > 0f) DrawFusion(fusions[i], ray.fromHand ? hand : briefcase, InHandsView(ray.point));
             }
 
             mesh.Clear();
@@ -456,6 +509,128 @@ namespace PhysicsThief.Player
                 Vector3 fall = Vector3.down * (burst * burst * 0.05f * scale);
                 Glow(p + jump * (2f - burst) * burst * 1.6f + fall, 0.007f * scale * (1f - burst * 0.6f), stream.core, 1f - burst);
             }
+        }
+
+        // ---------- the fusion ----------
+
+        private static readonly Vector3 MeetingPoint = new Vector3(-0.12f, 0.27f, 0.95f);    // seen from the camera: up, so that the ray is seen coming down
+        private const float DanceRadius = 0.27f;
+        private const float DanceTurns = 2.25f;
+
+        private void DrawFusion(Fusion fusion, Vector3 start, Vector3 end)
+        {
+            Stream ray = fusion.ray;
+            float age = ray.age;
+
+            // The dance: they rise, turn around each other wide and then closer and faster.
+            float head = Mathf.Clamp01(age / FuseDance);
+            head = head * (0.75f + 0.25f * head);
+            float gather = Mathf.Clamp01((age - FuseDance) / FuseMerge);
+            float tail = Mathf.Max(0f, head - 0.42f) + gather * 0.42f;
+            if (tail < 0.99f)
+            {
+                cover = TrailCover;
+                for (int i = 0; i < 2; i++)
+                {
+                    for (int k = 0; k < line.Length; k++) line[k] = DancePoint(start, i, Mathf.Lerp(tail, head, k / (float)Segments));
+                    Strip(0.02f, 0.045f, fusion.colors[i], 0.55f, false);
+                    Strip(0.009f, 0.02f, fusion.colors[i], 0.95f, false);
+                    Strip(0.004f, 0.008f, fusion.cores[i], 1f, false);
+                    Vector3 front = DancePoint(start, i, head);
+                    Glow(front, 0.085f, fusion.colors[i], 0.9f);
+                    Glow(front, 0.034f, fusion.cores[i], 1f);
+                    for (int k = 0; k < 7; k++)
+                    {
+                        float s = head - (k + 0.5f) * 0.05f;
+                        if (s <= tail) break;
+                        Vector3 spark = DancePoint(start, i, s) + new Vector3(Mathf.Sin(k * 5f + age * 9f), Mathf.Cos(k * 3f + age * 7f), 0f) * 0.022f;
+                        Glow(spark, 0.011f, fusion.cores[i], 0.8f);
+                    }
+                }
+                DrawInside(ray, start, (1f - head) * Mathf.Clamp01(age / 0.05f) * (ray.fromHand ? 0f : 1f));
+            }
+
+            // They close into one: a flash, and what is left has another color.
+            float born = Mathf.Clamp01((age - FuseDance * 0.92f) / (FuseMerge * 1.1f));
+            float leaving = Mathf.Clamp01((age - FuseDance - FuseMerge) / 0.14f);
+            if (born > 0f && leaving < 1f)
+            {
+                float size = born * (1f + 0.35f * Mathf.Sin(born * Mathf.PI)) * (1f - leaving);
+                float flash = Mathf.Sin(Mathf.Clamp01((age - FuseDance * 0.92f) / 0.24f) * Mathf.PI);
+                cover = TrailCover;
+                Glow(MeetingPoint, 0.3f * size + 0.1f * flash, ray.color, 0.85f);
+                Glow(MeetingPoint, 0.24f * flash, ray.core, 0.9f * flash);
+                for (int k = 0; k < line.Length; k++)
+                {
+                    float angle = k / (float)Segments * Mathf.PI * 1.9f - age * 26f;
+                    line[k] = MeetingPoint + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.42f, Mathf.Sin(angle) * 0.3f) * (0.155f * size);
+                }
+                Strip(0.012f * size, 0f, fusion.cores[0], 0.95f, true);
+                Heart(MeetingPoint, 0.12f * size, fusion.heart);
+                for (int k = 0; k < line.Length; k++)
+                {
+                    float angle = k / (float)Segments * Mathf.PI * 0.95f + Mathf.PI * 1.02f;
+                    line[k] = MeetingPoint + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.42f, Mathf.Sin(angle) * 0.3f) * (0.155f * size);
+                }
+                Strip(0.012f * size, 0f, fusion.cores[1], 0.95f, true);     // passes in front
+            }
+
+            // The ray.
+            float shot = age - FuseDance - FuseMerge;
+            if (shot <= 0f) return;
+            float first = Mathf.Clamp01(shot / FuseShot);
+            float last = Mathf.Clamp01((age - ray.duration + FuseShot) / FuseShot);
+            if (first > last)
+            {
+                Vector3 leave = Vector3.Lerp(MeetingPoint, end, 0.3f) + Vector3.up * 0.03f, enter = Vector3.Lerp(MeetingPoint, end, 0.7f);
+                cover = 0.6f;
+                SetLine(ray, MeetingPoint, leave, enter, end, last, first, 0f, 0f);
+                Strip(0.05f, 0.075f, ray.color, 0.95f, false);
+                cover = 1f;
+                Strip(0.03f, 0.036f, fusion.heart, 1f, false);
+                Strip(0.026f, 0.03f, fusion.heart, 1f, false);
+                Strip(0.022f, 0.025f, fusion.heart, 1f, false);
+                cover = TrailCover;
+                for (int i = 0; i < Strands; i++)
+                {
+                    SetLine(ray, MeetingPoint, leave, enter, end, last, first, 1.5f, i * Mathf.PI * 2f / Strands);
+                    Strip(0.003f, 0.008f, i == 0 ? ray.core : ray.color, 1f, false);
+                }
+                if (first < 1f)
+                {
+                    Vector3 front = PointAt(ray, MeetingPoint, leave, enter, end, first, 0f, 0f);
+                    Glow(front, 0.03f + 0.09f * front.z, ray.color, 0.9f);
+                    Heart(front, 0.015f + 0.045f * front.z, fusion.heart);
+                }
+            }
+            cover = TrailCover;
+            DrawImpact(ray, end, Mathf.Clamp01((shot - FuseShot * 0.85f) / 0.06f) * (1f - Mathf.Clamp01((age - ray.duration + 0.05f) / 0.1f)));
+            DrawBurst(ray, end, (shot - FuseShot) / BurstTime, Mathf.Max(1f, end.z * 1.6f));
+        }
+
+        /// <summary>A full ball, that can also be black.</summary>
+        private void Heart(Vector3 p, float radius, Color color)
+        {
+            float before = cover;
+            cover = 1f;
+            for (int i = 0; i < 3; i++) Glow(p, radius, color, 1f);   // one soft glow alone would let too much through
+            cover = before;
+        }
+
+        /// <summary>Way of one of the two lights: 0 = start, 1 = the meeting point.</summary>
+        private static Vector3 DancePoint(Vector3 start, int which, float s)
+        {
+            float rise = Mathf.Clamp01(s / 0.42f);
+            rise = rise * (2f - rise);
+            Vector3 low = start + new Vector3(0f, 0.16f, 0.1f);
+            Vector3 middle = Vector3.Lerp(Vector3.Lerp(start, low, rise), Vector3.Lerp(low, MeetingPoint, rise), rise);
+
+            float wide = Mathf.Clamp01(s / 0.36f);
+            wide = wide * wide * (3f - 2f * wide);
+            float close = Mathf.Clamp01((s - 0.4f) / 0.6f);
+            float radius = DanceRadius * wide * (1f - close * close);
+            float angle = which * Mathf.PI + Mathf.PI * 0.95f - Mathf.Pow(s, 1.25f) * DanceTurns * Mathf.PI * 2f;
+            return middle + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.72f, Mathf.Sin(angle) * 0.7f) * radius;
         }
 
         // ---------- the ball ----------

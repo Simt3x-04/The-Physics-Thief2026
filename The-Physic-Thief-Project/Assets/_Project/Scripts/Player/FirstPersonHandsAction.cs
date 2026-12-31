@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using PhysicsThief.Abilities;
 using PhysicsThief.Properties;
 using PhysicsThief.Items;
 
@@ -303,6 +304,9 @@ namespace PhysicsThief.Player
                 delay = alreadyOpen ? pasteLightDelayIfOpen : pasteLightDelay;
             }
 
+            Combo combo = Combos.Find(properties, target);
+            if (combo != Combo.None) return ShowFusion(combo, target, properties, delay, fromHand);
+
             for (int i = 0; i < properties.Count; i++)
                 stolenLight.Give(target, ViewRay, UI.AttributePalette.Get(properties[i].type), delay, fromHand, i, properties.Count);
 
@@ -316,6 +320,48 @@ namespace PhysicsThief.Player
             KeepBagOpen(delay + StolenLight.Duration - StolenLight.Travel);
             handMovesAt = joltAt = t + delay;
             return (delay + StolenLight.Travel) / speed;
+        }
+
+        // Colors of the rays of the combos: the edge and the heart. A cold temperature is light blue here, not red.
+        static readonly Color DarkEdge = new Color(0.55f, 0.2f, 1f);
+        static readonly Color ColdLight = new Color(0.25f, 0.72f, 1f);
+        static readonly Color IceEdge = new Color(0.3f, 0.78f, 1f);
+        static readonly Color IceHeart = new Color(0.94f, 0.99f, 1f);
+        static readonly Color CannonEdge = new Color(0.12f, 1f, 0.32f);
+        static readonly Color CannonHeart = new Color(0.85f, 1f, 0.87f);
+        static readonly Color FireEdge = new Color(1f, 0.36f, 0.06f);
+        static readonly Color FireHeart = new Color(1f, 0.88f, 0.45f);
+
+        /// <summary>The two properties of a combo dance in the air and become one ray. The others arrive with it.</summary>
+        float ShowFusion(Combo combo, PhysicalObject target, IReadOnlyList<PropertyValue> properties, float delay, bool fromHand)
+        {
+            if (combo == Combo.Shatter)
+                stolenLight.Fuse(target, ViewRay, ColdLight, UI.AttributePalette.Get(AttributeType.Hardness), IceEdge, IceHeart, delay, fromHand);
+            else if (combo == Combo.Cannon)
+                stolenLight.Fuse(target, ViewRay, ColdLight, UI.AttributePalette.Get(AttributeType.Magnetism), CannonEdge, CannonHeart, delay, fromHand);
+            else if (combo == Combo.Balloon)
+                stolenLight.Fuse(target, ViewRay, UI.AttributePalette.Get(AttributeType.Temperature), UI.AttributePalette.Get(AttributeType.Mass), FireEdge, FireHeart, delay, fromHand);
+            else
+                stolenLight.Fuse(target, ViewRay, UI.AttributePalette.Get(AttributeType.Mass), UI.AttributePalette.Get(AttributeType.Magnetism), combo == Combo.BurningHole ? FireEdge : DarkEdge, Color.black, delay, fromHand);
+            float wait = StolenLight.FuseTravel - (fromHand ? StolenLight.ShotTravel : StolenLight.Travel);
+            int others = properties.Count - 2, index = 0;
+            foreach (PropertyValue property in properties)
+                if (!Combos.Uses(combo, property.type) || combo == Combo.BurningHole && property.type == AttributeType.Temperature)
+                    stolenLight.Give(target, ViewRay, UI.AttributePalette.Get(property.type), delay + wait, fromHand, index++, others);
+
+            float leaves = delay + StolenLight.FuseTravel;
+            if (fromHand)
+            {
+                aiming = false;
+                lowerAt = t + leaves;
+                recoil.speed -= 1.5f * aimRecoil;
+            }
+            else
+            {
+                KeepBagOpen(leaves);
+                handMovesAt = joltAt = t + delay;
+            }
+            return leaves / speed;
         }
 
         /// <summary>The bag closes when this many seconds have passed, unless it already had to stay open for longer.</summary>

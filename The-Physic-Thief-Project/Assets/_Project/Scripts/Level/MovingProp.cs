@@ -1,6 +1,7 @@
 using UnityEngine;
 using PhysicsThief.Core;
 using PhysicsThief.Properties;
+using PhysicsThief.Properties.Reactors;
 
 namespace PhysicsThief.Level
 {
@@ -9,9 +10,10 @@ namespace PhysicsThief.Level
     /// copies stays the one set on the PhysicalObject (35, 50 and 70 m/s): really moving that fast they could not be aimed at,
     /// so they travel at 'cruiseSpeed' instead. A pasted Velocity speeds them up or slows them down in proportion, a
     /// freezing temperature stops them. While they move the scanner holds on to them, as it does with the birds.
+    /// A pasted magnetism nearby drags the car and the helicopter to it; then they go back to what they were doing.
     /// </summary>
     [RequireComponent(typeof(PhysicalObject))]
-    public abstract class MovingProp : MonoBehaviour, ISlipperyScanTarget
+    public abstract class MovingProp : MonoBehaviour, ISlipperyScanTarget, IMagnetizable
     {
         [Header("Speed")]
         [Tooltip("Travelling speed (m/s) with the object's own Velocity.")]
@@ -23,7 +25,13 @@ namespace PhysicsThief.Level
         [Tooltip("A pasted temperature of at most this freezes it in place.")]
         [SerializeField] private float freezeTemperature = 0f;
 
+        private const float MagnetMemory = 0.1f;            // seconds: a little more than a physics step
+        private const float MagnetPullSpeed = 7f;           // m/s
+        private const float MagnetPullAcceleration = 10f;
+
         private PhysicalObject physObj;
+        private float magnetTime = -1f;
+        private float magnetSpeed;
         private Terrain terrain;
         private SpinningPart[] spinningParts;
 
@@ -51,6 +59,29 @@ namespace PhysicsThief.Level
                 float factor = own > 0f ? Mathf.Max(0f, physObj.GetValue(AttributeType.Velocity)) / own : 1f;
                 return Mathf.Min(cruiseSpeed * factor, maxSpeed);
             }
+        }
+
+        /// <summary>A magnet is dragging it. Frozen in place it does not move, not even for a magnet.</summary>
+        protected bool IsDragged => Time.time < magnetTime && !IsFrozen;
+
+        /// <summary>Middle of the magnet that drags it.</summary>
+        protected Vector3 MagnetCenter { get; private set; }
+
+        /// <summary>Only a pasted magnetism: the natural magnets of the map would catch it every time it passes by.</summary>
+        public void FeelMagnet(Transform magnet, Vector3 center, bool isPasted)
+        {
+            if (!isPasted) return;
+            bool nearer = (center - transform.position).sqrMagnitude <= (MagnetCenter - transform.position).sqrMagnitude;
+            if (Time.time < magnetTime && !nearer) return;      // between two magnets the nearer one wins
+            MagnetCenter = center;
+            magnetTime = Time.time + MagnetMemory;
+        }
+
+        /// <summary>How far it is dragged in this physics step: it starts slowly.</summary>
+        protected float DragStep(bool moving)
+        {
+            magnetSpeed = moving ? Mathf.MoveTowards(magnetSpeed, MagnetPullSpeed, MagnetPullAcceleration * Time.fixedDeltaTime) : 0f;
+            return magnetSpeed * Time.fixedDeltaTime;
         }
 
         protected virtual void Awake()

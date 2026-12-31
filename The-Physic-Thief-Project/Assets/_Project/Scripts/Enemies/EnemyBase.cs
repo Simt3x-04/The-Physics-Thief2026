@@ -1,4 +1,5 @@
 using UnityEngine;
+using PhysicsThief.Abilities;
 using PhysicsThief.Audio;
 using PhysicsThief.Core;
 using PhysicsThief.Properties;
@@ -29,6 +30,7 @@ namespace PhysicsThief.Enemies
         // A pasted temperature of DamageRules.IgnitionTemperature or more burns a flammable enemy (Organic, Wood, Paper)
         // while the paste lasts; the hotter, the more it hurts (DamageRules.HeatDamagePerPaste).
         private float burnDamagePerSecond;
+        private float fireUntil;        // set on fire by something hot nearby, see Ignite
         [Tooltip("Seconds between death and the enemy disappearing.")]
         [SerializeField] protected float deathDelay = 1.5f;
         [SerializeField] private Color frozenTint = new Color(0.65f, 0.88f, 1f, 1f);
@@ -67,8 +69,15 @@ namespace PhysicsThief.Enemies
         /// <summary>Too heavy to move, because of a pasted mass.</summary>
         public bool IsPinned { get; private set; }
         public bool IsBurning { get; private set; }
-        /// <summary>A velocity is pasted: physics (RigidbodyReactor) moves the enemy, so the AI must not touch it.</summary>
-        public bool IsLaunched => physObj != null && physObj.HasOverride(AttributeType.Velocity);
+        /// <summary>
+        /// A velocity is pasted, or a black hole has got hold of it: physics (RigidbodyReactor, BlackHole) moves the enemy, so
+        /// the AI must not touch it.
+        /// </summary>
+        public bool IsLaunched => physObj != null && physObj.HasOverride(AttributeType.Velocity) || Time.time < caughtUntil;
+
+        /// <summary>Called at every physics step by the black hole that pulls it.</summary>
+        public void Catch() => caughtUntil = Time.time + 0.1f;
+        private float caughtUntil = -1f;
 
         protected EnemyStateMachine stateMachine = new EnemyStateMachine();
         protected Transform target;
@@ -172,6 +181,12 @@ namespace PhysicsThief.Enemies
         protected virtual void Update()
         {
             if (IsDead || IsEmerging) return;
+            if (fireUntil > 0f && Time.time >= fireUntil)
+            {
+                fireUntil = 0f;
+                IsBurning = false;
+                UpdateTint();
+            }
             if (IsBurning) healthComp.TakeDamage(burnDamagePerSecond * Time.deltaTime);   // fire ignores armor
             if (IsDead || IsFrozen || IsLaunched || IsTrainingDummy) return;
             stateMachine.Tick(this);
@@ -463,6 +478,8 @@ namespace PhysicsThief.Enemies
             }
             else if (type == AttributeType.Temperature)
             {
+                if (!pasted && fireUntil > Time.time) return;   // the fire of something else goes on
+                fireUntil = 0f;
                 IsFrozen = pasted && newValue <= freezeTemperature;
                 if (IsFrozen) Stop();
                 float heat = pasted && IsFlammable ? DamageRules.HeatDamagePerPaste(newValue) : 0f;
@@ -470,6 +487,22 @@ namespace PhysicsThief.Enemies
                 if (IsBurning) burnDamagePerSecond = heat / Mathf.Max(0.1f, physObj.GetDuration(type));
                 UpdateTint();
             }
+        }
+
+        /// <summary>
+        /// Something very hot nearby (HeatAura, the burning black hole) sets it on fire: it burns as if that temperature had
+        /// been pasted on it for that time. Nothing happens if it is frozen, burning already or made of something that does not burn.
+        /// </summary>
+        public void Ignite(float temperature, float duration)
+        {
+            if (IsDead || IsEmerging || IsFrozen || IsBurning || !IsFlammable) return;
+            float heat = DamageRules.HeatDamagePerPaste(temperature);
+            if (heat <= 0f) return;
+            duration = Mathf.Max(0.1f, duration);
+            burnDamagePerSecond = heat / duration;
+            fireUntil = Time.time + duration;
+            IsBurning = true;
+            UpdateTint();
         }
 
         private bool IsFlammable
@@ -484,7 +517,11 @@ namespace PhysicsThief.Enemies
         // Placeholder visuals until there are real frost and fire effects.
         private void UpdateTint()
         {
-            if (IsBurning) ObjectTint.For(gameObject).Set(this, burningTint);
+            if (IsBurning)
+            {
+                ObjectTint.For(gameObject).Set(this, burningTint);
+                Flames.On(this);
+            }
             else if (IsFrozen) ObjectTint.For(gameObject).Set(this, frozenTint);
             else
             {

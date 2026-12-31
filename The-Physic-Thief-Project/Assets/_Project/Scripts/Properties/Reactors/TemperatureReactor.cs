@@ -1,6 +1,6 @@
 using System;
-using System.Collections;
 using UnityEngine;
+using PhysicsThief.Abilities;
 
 namespace PhysicsThief.Properties.Reactors
 {
@@ -11,15 +11,16 @@ namespace PhysicsThief.Properties.Reactors
         Frozen,       // water -> solid ice (reversible)
         Evaporated,   // water -> gone for a while (reversible)
         Hot,          // superheated metal, hurts on contact (reversible)
-        Burning,      // wood / paper on fire: burns until it is gone (irreversible)
-        Melting       // metal melting: gone for good (irreversible)
+        Burning,      // wood / paper on fire: when the heat is over it goes to dust (irreversible)
+        Melting       // metal about to melt: when the heat is over it does (irreversible)
     }
 
     /// <summary>
     /// Reacts to a PASTED temperature (GDD 3.2), depending on the object's MaterialTag:
     /// Water: &lt;= 0 freezes (becomes solid), &gt;= 100 evaporates.  Wood / Paper: &gt;= 100 ignites.
     /// Metal: &gt;= 70 superheats, &gt;= 500 melts.  Other materials do nothing visible.
-    /// Reversible effects revert when the pasted value expires (GDD 3.8); burning and melting do not.
+    /// Reversible effects revert when the pasted value expires (GDD 3.8); burning and melting do not: the object stays for as
+    /// long as the heat lasts, and then it is gone for good (see BurnAway).
     /// Whatever its material, an object heated by a paste to 100 C or more also burns whoever touches it.
     /// The object's own BASE temperature never triggers anything (boiling water stays water, a hot stove stays a stove).
     /// Freezing enemies is up to the enemy scripts (EnemyBase.OnPhysicsAltered), not to this reactor.
@@ -32,11 +33,6 @@ namespace PhysicsThief.Properties.Reactors
         [SerializeField] private float boilThreshold = 100f;
         [SerializeField] private float ignitionThreshold = 100f;
         [SerializeField] private float meltThreshold = 500f;
-
-        [Header("Burning and melting")]
-        [Tooltip("Seconds between ignition and the object being gone for good.")]
-        [SerializeField] private float burnDuration = 1.5f;
-        [SerializeField] private float meltDuration = 1f;
 
         [Header("Superheated metal")]
         [Tooltip("Placeholder damage per second to whatever touches hot metal. Tune with the group.")]
@@ -65,6 +61,8 @@ namespace PhysicsThief.Properties.Reactors
         private bool burnsOnItsOwn;   // a ContactBurn already hurts according to the current temperature
         private float heatTimer;
         private bool consumed;   // burning / melting cannot be undone
+        private bool isGone;
+        private BurnAway burnAway;
 
         public ThermalState State { get; private set; }
 
@@ -91,7 +89,13 @@ namespace PhysicsThief.Properties.Reactors
 
         protected override void HandlePropertyChange(AttributeType type, float newValue)
         {
-            if (type != AttributeType.Temperature || consumed) return;
+            if (type != AttributeType.Temperature) return;
+            if (consumed)
+            {
+                ThermalState now = physObj.HasOverride(AttributeType.Temperature) ? Resolve(physObj.GetMaterial(), newValue) : ThermalState.Normal;
+                if (now != ThermalState.Burning && now != ThermalState.Melting) Disappear();
+                return;
+            }
 
             // Only a pasted temperature triggers effects. When it expires the event arrives with the base value: back to normal.
             ThermalState next = physObj.HasOverride(AttributeType.Temperature)
@@ -149,13 +153,13 @@ namespace PhysicsThief.Properties.Reactors
                     break;
                 case ThermalState.Burning:
                     consumed = true;
-                    SetTint(burningTint);
-                    StartCoroutine(DestroyAfter(burnDuration));
+                    burnAway = BurnAway.Begin(physObj, false);
+                    if (burnAway == null) SetTint(burningTint);
                     break;
                 case ThermalState.Melting:
                     consumed = true;
-                    SetTint(meltingTint);
-                    StartCoroutine(DestroyAfter(meltDuration));
+                    burnAway = BurnAway.Begin(physObj, true);
+                    if (burnAway == null) SetTint(meltingTint);
                     break;
             }
         }
@@ -179,10 +183,13 @@ namespace PhysicsThief.Properties.Reactors
             }
         }
 
-        private IEnumerator DestroyAfter(float seconds)
+        /// <summary>The heat is over: destroyed and melted objects stay destroyed (GDD 3.8).</summary>
+        private void Disappear()
         {
-            yield return new WaitForSeconds(seconds);
-            Destroy(gameObject);   // destroyed and melted objects stay destroyed (GDD 3.8)
+            if (isGone) return;
+            isGone = true;
+            if (burnAway != null) burnAway.Finish();
+            else Destroy(gameObject);
         }
 
         /// <summary>

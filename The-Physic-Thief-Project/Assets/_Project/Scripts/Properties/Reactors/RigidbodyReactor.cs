@@ -41,6 +41,9 @@ namespace PhysicsThief.Properties.Reactors
         private Vector3 velocityBeforeContact;       // collision callbacks come after the solver has changed the velocity
         private readonly Dictionary<Component, float> nextHit = new Dictionary<Component, float>();
 
+        /// <summary>While something carries the object (the hot air balloon), its velocity: whatever is pasted on it.</summary>
+        public Vector3? Carried { get; set; }
+
         protected override void Awake()
         {
             base.Awake();
@@ -128,7 +131,7 @@ namespace PhysicsThief.Properties.Reactors
             {
                 // A living thing (an enemy charging, a corpse) only counts as a projectile while a velocity is pasted on it.
                 if (!physObj.HasOverride(AttributeType.Velocity)) return;
-                Hurt(self, DamageRules.CrashDamage(speed, hardness));
+                if (!Carried.HasValue) Hurt(self, DamageRules.CrashDamage(speed, hardness));    // what carries it has its own damage
             }
 
             IDamageable victim = collision.collider.GetComponentInParent<IDamageable>();
@@ -151,7 +154,11 @@ namespace PhysicsThief.Properties.Reactors
 
         private void FixedUpdate()
         {
-            if (physObj.HasOverride(AttributeType.Velocity))
+            if (Carried.HasValue)
+            {
+                if (!rb.isKinematic) rb.linearVelocity = Carried.Value;
+            }
+            else if (physObj.HasOverride(AttributeType.Velocity))
             {
                 HoldPastedVelocity();
             }

@@ -162,6 +162,61 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 13f16a1321e84290954106b29b02e72e, type: 3}
     pitchRange: {x: 0.92, y: 1.08}
     volume: 0.45
+  - key: black_hole
+    clips:
+    - {fileID: 8300000, guid: c0421b77879c4034ab14e35e2aaf841f, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.5
+  - key: black_hole_end
+    clips:
+    - {fileID: 8300000, guid: 7deb44eba83241beb0dd27336e9d24c7, type: 3}
+    pitchRange: {x: 1, y: 1}
+    volume: 0.6
+  - key: ice_freeze
+    clips:
+    - {fileID: 8300000, guid: f84907e095ce41f78d9234fee79da5da, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.5
+  - key: ice_shatter
+    clips:
+    - {fileID: 8300000, guid: 243892720db44ffab18499bb039088e2, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.6
+  - key: balloon_rise
+    clips:
+    - {fileID: 8300000, guid: 525f1071160d4bd99eeb42b10e0e56bd, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.45
+  - key: fireball
+    clips:
+    - {fileID: 8300000, guid: e7bb8cc7efdb467bad86cfa9b3e20ecc, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.65
+  - key: cannon_charge
+    clips:
+    - {fileID: 8300000, guid: d6361416e66a49af84e77479de1c1973, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.4
+  - key: cannon_shot
+    clips:
+    - {fileID: 8300000, guid: febabce77293483397aa54601dbe91cd, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.6
+  - key: heat_aura
+    clips:
+    - {fileID: 8300000, guid: df9b717250e34b9492c9a6f065527445, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.45
+  - key: melt_away
+    clips:
+    - {fileID: 8300000, guid: a4269899c5284b298fda7bb2681dda99, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.45
+  - key: crumble_away
+    clips:
+    - {fileID: 8300000, guid: 0fba08dc389b4c29968c8983ced7d29a, type: 3}
+    pitchRange: {x: 0.95, y: 1.05}
+    volume: 0.45
   voiceLines: []
   propertySounds:
   - type: 0

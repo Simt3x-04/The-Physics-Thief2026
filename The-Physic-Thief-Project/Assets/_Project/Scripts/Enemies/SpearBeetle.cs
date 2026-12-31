@@ -1,14 +1,15 @@
 using PhysicsThief.Core;
 using PhysicsThief.Properties;
+using PhysicsThief.Properties.Reactors;
 using UnityEngine;
 
 namespace PhysicsThief.Enemies
 {
     /// <summary>Beetle with a spear that patrols the corridors (melee). It rams the player with its horns
     /// (SpearBeetleAnimator): the damage comes when the horns hit, so the player can get away in time.
-    /// It starts armored: the armor breaks only when a magnetism is pasted on it or when its health drops below
-    /// ArmorBreakHealthPercentage (50%). The ScarabeoArmorSwap child shows the armor flying off.</summary>
-    public class SpearBeetle : EnemyBase
+    /// It starts armored: the armor is torn off by any magnet within reach (or a magnetism pasted on the beetle itself), or
+    /// breaks when its health drops below ArmorBreakHealthPercentage (50%). The ScarabeoArmorSwap child shows the armor flying off.</summary>
+    public class SpearBeetle : EnemyBase, IMagnetizable
     {
         [Header("Visuals")]
         [Tooltip("Armored / armorless model (child Scarabeo_Boss prefab). Found among the children if left empty.")]
@@ -97,9 +98,17 @@ namespace PhysicsThief.Enemies
             if (type == AttributeType.Magnetism && newValue > 0f) ShatterArmor("magnetism pasted");
         }
 
+        /// <summary>A magnet nearby tears the metal armor off and the armor flies to it.</summary>
+        public void FeelMagnet(Transform magnet, Vector3 center, bool isPasted)
+        {
+            if (IsDead || IsEmerging || isArmorShattered) return;
+            ShatterArmor("magnet nearby: " + magnet.name, magnet);
+        }
+
         public void ShatterArmor() => ShatterArmor("ShatterArmor called");
 
-        private void ShatterArmor(string reason)
+        /// <summary>The armor flies to 'pulledBy', or to the player if there is no magnet.</summary>
+        private void ShatterArmor(string reason, Transform pulledBy = null)
         {
             if(isArmorShattered) return;
             isArmorShattered = true;
@@ -107,7 +116,7 @@ namespace PhysicsThief.Enemies
 
             if(armorSwap == null) armorSwap = GetComponentInChildren<ScarabeoArmorSwap>(true);
             if(armorSwap == null) { Debug.LogWarning($"[SpearBeetle] {name} has no ScarabeoArmorSwap model: the armor cannot be shown flying off", this); return; }
-            armorSwap.RemoveArmor(target);   // the armor flies toward the player
+            armorSwap.RemoveArmor(pulledBy != null ? pulledBy : target);
         }
     }
 }

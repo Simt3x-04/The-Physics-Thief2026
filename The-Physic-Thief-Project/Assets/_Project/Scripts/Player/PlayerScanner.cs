@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using PhysicsThief.Core;
+using PhysicsThief.Abilities;
 using PhysicsThief.Properties;
 
 namespace PhysicsThief.Player
@@ -112,6 +113,8 @@ namespace PhysicsThief.Player
             public float duration;
             public float timeLeft;
             public bool launched;
+            public Vector3 localPoint;     // where the player was aiming, on the object
+            public Combo combo;
         }
 
         private readonly List<Delivery> deliveries = new List<Delivery>();
@@ -406,8 +409,11 @@ namespace PhysicsThief.Player
                 properties = taken,
                 direction = launchDirection,
                 duration = inventory.Model.PropertyDuration,
-                launched = launched
+                launched = launched,
+                localPoint = target.transform.InverseTransformPoint(AimedPoint(target))
             };
+            delivery.combo = Combos.Find(taken, target);
+            if (delivery.combo != Combo.None) OnMessage?.Invoke(Combos.Message(delivery.combo));
             if (PasteVisual != null) delivery.timeLeft = PasteVisual(target, taken, launched);
             if (delivery.timeLeft > 0f) deliveries.Add(delivery);
             else Deliver(delivery);
@@ -415,6 +421,22 @@ namespace PhysicsThief.Player
             OnPropertyPasted?.Invoke();
             OnPastedOnto?.Invoke(target);
             return true;
+        }
+
+        /// <summary>The point of the target under the crosshair, or its middle if the crosshair is not on it any more.</summary>
+        private Vector3 AimedPoint(PhysicalObject target)
+        {
+            var ray = new Ray(rayOrigin.position, rayOrigin.forward);
+            Collider[] parts = target.GetComponentsInChildren<Collider>();
+            float nearest = float.MaxValue;
+            Vector3 point = parts.Length > 0 ? parts[0].bounds.center : target.transform.position;
+            foreach (Collider part in parts)
+            {
+                if (!part.enabled || !part.Raycast(ray, out RaycastHit hit, 200f) || hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                point = hit.point;
+            }
+            return point;
         }
 
         private void UpdateDeliveries()
@@ -430,14 +452,47 @@ namespace PhysicsThief.Player
         }
 
         /// <summary>The light has reached the object: now the properties act on it.</summary>
-        private static void Deliver(Delivery delivery)
+        private void Deliver(Delivery delivery)
         {
             if (delivery.target == null) return;   // destroyed meanwhile
             if (delivery.launched) EndVelocityAim(delivery.target);
             foreach (PropertyValue property in delivery.properties)
             {
+                if (Combos.Uses(delivery.combo, property.type)) continue;   // used up by the combo
                 delivery.target.ApplyProperty(property.type, property.value, delivery.duration, delivery.direction);
+                if (property.type == AttributeType.Temperature && property.value >= HeatAura.LeastTemperature)
+                    HeatAura.Kindle(delivery.target, delivery.target.transform.TransformPoint(delivery.localPoint), delivery.duration);
             }
+            StartCombo(delivery);
+        }
+
+        private void StartCombo(Delivery delivery)
+        {
+            switch (delivery.combo)
+            {
+                case Combo.BurningHole:
+                case Combo.BlackHole:
+                    Vector3 hit = delivery.target.transform.TransformPoint(delivery.localPoint);
+                    BlackHole.Open(delivery.target, hit, rayOrigin.position, ValueOf(delivery, AttributeType.Magnetism), delivery.duration, delivery.launched,
+                        delivery.combo == Combo.BurningHole ? ValueOf(delivery, AttributeType.Temperature) : 0f);
+                    break;
+                case Combo.Cannon:
+                    MagneticCannon.Load(delivery.target, delivery.launched ? delivery.direction : rayOrigin.forward);
+                    break;
+                case Combo.Shatter:
+                    Shatter.Freeze(delivery.target, ValueOf(delivery, AttributeType.Temperature), delivery.launched);
+                    break;
+                case Combo.Balloon:
+                    Balloon.Tie(delivery.target);
+                    break;
+            }
+        }
+
+        private static float ValueOf(Delivery delivery, AttributeType type)
+        {
+            foreach (PropertyValue property in delivery.properties)
+                if (property.type == type) return property.value;
+            return 0f;
         }
 
         private bool SelectionContainsVelocity() => SelectedAttributes().Contains(AttributeType.Velocity);

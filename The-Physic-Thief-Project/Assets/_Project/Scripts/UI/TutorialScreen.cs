@@ -37,8 +37,12 @@ namespace PhysicsThief.UI
             "•  <b>Velocity:</b> Click to apply it to a target, set the vector's direction and release the key. Higher velocity usually means higher damage!\n" +
             "•  <b>Mass:</b> Higher mass means higher kinetic energy—and higher damage! (Tip: try applying a massive weight to a flying enemy and see what happens).\n" +
             "•  <b>Hardness:</b> If I throw a pillow at you, it doesn't hurt. If I throw a rock, you're gonna dodge. You get the idea.\n" +
-            "•  <b>Temperature:</b> Extreme heat can melt metal and ignite enemies, while extreme cold can pull off some neat magic tricks. Just be careful to not burn yourself!\n" +
-            "•  <b>Magnetism:</b> Pulls nearby metallic objects together. (Work in progress)\n" +
+            "•  <b>Temperature:</b> Extreme heat can melt metal and ignite enemies, while extreme cold can pull off some neat magic tricks. From 100 degrees the object bursts into flames and sets fire to the enemies around it. Just be careful to not burn yourself!\n" +
+            "•  <b>Magnetism:</b> Turns an object into a magnet: it drags the metal around it and tears the armor off the beetles.\n" +
+            "•  <b>Black hole:</b> Select a magnetism and a mass of at least 200 kg, and paste them together: everything around gets sucked in, enemies too. Add a temperature of 100 or more and it burns them as well!\n" +
+            "•  <b>Shatter:</b> Paste a temperature of 0 or less together with a hardness of 3 or less: the enemy freezes and blows up, and the splinters hit the others.\n" +
+            "•  <b>Hot air balloon:</b> Paste a temperature of 100 or more together with a mass of 2 kg or less: the enemy floats up and explodes in a ball of fire.\n" +
+            "•  <b>Magnetic cannon:</b> Paste a temperature of 0 or less together with a magnetism: the object shoots through all the enemies nearby.\n" +
             "\n" +
             "<b>Need health?</b> An apple a day keeps the doctor away. Grab apples from trees to heal up!";
 

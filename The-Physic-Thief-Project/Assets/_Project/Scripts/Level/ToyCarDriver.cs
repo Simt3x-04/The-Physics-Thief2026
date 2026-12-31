@@ -38,12 +38,15 @@ namespace PhysicsThief.Level
         private const float HitMargin = 0.08f;      // Gino is hit just before the car touches him, never from inside it
         private const float MinHitSpeed = 1f;       // slower than this it only pushes
         private const float RoofTolerance = 0.3f;
+        private const float MagnetGap = 0.8f;       // from its body to the middle of the magnet
+        private const float SolidLift = 0.35f;      // bumps of the ground and low stones do not stop it
 
         private readonly Collider[] touched = new Collider[32];
         private BoxCollider box;
         private Vector3 center;
         private float heightAboveGround;
         private float angle;
+        private Vector3 drag;       // how far a magnet has dragged it from its circle
         private float nextHitTime;
         private MotorSound motor;
 
@@ -67,7 +70,8 @@ namespace PhysicsThief.Level
 
         private void FixedUpdate()
         {
-            Speed = Mathf.MoveTowards(Speed, TargetSpeed, acceleration * Time.fixedDeltaTime);
+            bool offRoute = Drag();
+            Speed = Mathf.MoveTowards(Speed, offRoute ? 0f : TargetSpeed, acceleration * (offRoute ? 3f : 1f) * Time.fixedDeltaTime);
 
             float next = Mathf.Repeat(angle + Direction * Speed / radius * Time.fixedDeltaTime, Mathf.PI * 2f);
             GetPose(next, out Vector3 position, out Quaternion rotation, out Vector3 forward);
@@ -87,9 +91,63 @@ namespace PhysicsThief.Level
             SpinParts(Speed);
         }
 
+        /// <summary>
+        /// A magnet drags it off its circle, up to the magnet or to the first solid thing in the way; afterwards it goes
+        /// back. False when it is on its circle and can drive.
+        /// </summary>
+        private bool Drag()
+        {
+            GetPose(angle, out Vector3 position, out Quaternion rotation, out _);
+            Vector3 wanted = Vector3.zero;
+            if (IsDragged)
+            {
+                Vector3 gap = MagnetCenter - box.ClosestPoint(MagnetCenter);
+                gap.y = 0f;
+                if (gap.magnitude <= MagnetGap) wanted = drag;     // there: whichever side it arrived with
+                else
+                {
+                    wanted = MagnetCenter - (position - drag);
+                    wanted.y = 0f;
+                }
+            }
+            else if (IsFrozen) return drag != Vector3.zero;
+
+            Vector3 toWanted = wanted - drag;
+            if (toWanted == Vector3.zero)
+            {
+                DragStep(false);
+                return IsDragged || drag != Vector3.zero;
+            }
+
+            Vector3 step = Vector3.ClampMagnitude(toWanted, DragStep(true));
+            Vector3 way = toWanted.normalized;
+            bool blocked = FindPlayerInFront(position + step, rotation, way) != null || IsDragged && IsSolidAhead(position + step, rotation, way);
+            if (blocked) DragStep(false);
+            else drag += step;
+            return true;
+        }
+
+        /// <summary>Houses, trees, fences: what is loose is pushed aside instead.</summary>
+        private bool IsSolidAhead(Vector3 position, Quaternion rotation, Vector3 way)
+        {
+            position += Vector3.up * SolidLift;
+            Vector3 middle = position + rotation * Vector3.Scale(box.center, transform.lossyScale);
+            Vector3 half = Vector3.Scale(box.size, transform.lossyScale) * 0.5f;
+            int count = Physics.OverlapBoxNonAlloc(middle, half, touched, rotation, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = touched[i];
+                if (other is TerrainCollider || other.attachedRigidbody != null || other is CharacterController) continue;
+                // Only what pushes it back: it must be able to leave something that it already touches.
+                if (Physics.ComputePenetration(box, position, rotation, other, other.transform.position, other.transform.rotation,
+                                               out Vector3 push, out _) && Vector3.Dot(push, way) < -0.1f) return true;
+            }
+            return false;
+        }
+
         private void GetPose(float a, out Vector3 position, out Quaternion rotation, out Vector3 forward)
         {
-            position = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius;
+            position = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius + drag;
             forward = new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a)) * Direction;
             position.y = GroundHeight(position, center.y - heightAboveGround) + heightAboveGround;
 
