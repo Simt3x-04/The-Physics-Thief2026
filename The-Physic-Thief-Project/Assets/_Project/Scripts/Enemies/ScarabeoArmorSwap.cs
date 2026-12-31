@@ -18,6 +18,8 @@ namespace PhysicsThief.Enemies
         [Header("Pull-away effect")]
         [Tooltip("Seconds the armor takes to fly to the pull target.")]
         [SerializeField] private float pullDuration = 0.6f;
+        [Tooltip("A target farther away takes longer, so that the armor is seen flying: average speed in m/s.")]
+        [SerializeField] private float pullSpeed = 14f;
         [Tooltip("Used when RemoveArmor() is called without a target: the armor flies up this far.")]
         [SerializeField] private float defaultPullHeight = 3f;
         [Tooltip("Small bounce of the body when it loses the armor.")]
@@ -29,9 +31,17 @@ namespace PhysicsThief.Enemies
         public bool HasArmor { get; private set; } = true;
         public bool IsPulling { get; private set; }
 
+        private GameObject flyingShell;     // no longer a child of the beetle while it flies
+
         private void Awake()
         {
             SetArmored(true);
+        }
+
+        // The beetle has died and is gone before its armor arrived.
+        private void OnDestroy()
+        {
+            if (flyingShell != null) Destroy(flyingShell);
         }
 
         /// <summary>Removes the armor, flying it up and away.</summary>
@@ -83,17 +93,23 @@ namespace PhysicsThief.Enemies
 
             armorlessModel.SetActive(true);
             shell.SetParent(null, true);
+            flyingShell = shell.gameObject;
+            Collider pullBody = pullTarget != null ? pullTarget.GetComponentInChildren<Collider>() : null;
             Vector3 startPos = shell.position;
             Vector3 startScale = shell.localScale;
             Vector3 fallbackEnd = startPos + Vector3.up * defaultPullHeight;
             Vector3 bodyScale = armorlessModel.transform.localScale;
 
+            Vector3 end = fallbackEnd;
+            if (pullTarget != null) end = pullBody != null ? pullBody.bounds.center : pullTarget.position;
+            float duration = Mathf.Max(0.01f, pullDuration, Vector3.Distance(startPos, end) / Mathf.Max(0.1f, pullSpeed));
+
             float t = 0f;
             while (t < 1f)
             {
-                t += Time.deltaTime / Mathf.Max(0.01f, pullDuration);
+                t += Time.deltaTime / duration;
                 float e = t * t; // ease-in: slow start, then sucked away fast
-                Vector3 end = pullTarget != null ? pullTarget.position : fallbackEnd;
+                if (pullTarget != null) end = pullBody != null ? pullBody.bounds.center : pullTarget.position;   // gone meanwhile: where it was
                 shell.position = Vector3.Lerp(startPos, end, e);
                 shell.localScale = Vector3.Lerp(startScale, startScale * 0.05f, e);
                 shell.Rotate(Vector3.up, 540f * Time.deltaTime, Space.World);
@@ -105,6 +121,7 @@ namespace PhysicsThief.Enemies
             }
 
             armoredModel.SetActive(false);
+            flyingShell = null;
             shell.SetParent(parent, false);
             shell.localPosition = localPos;
             shell.localRotation = localRot;

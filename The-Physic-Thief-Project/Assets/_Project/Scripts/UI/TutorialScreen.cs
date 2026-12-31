@@ -38,7 +38,7 @@ namespace PhysicsThief.UI
             "•  <b>Mass:</b> Higher mass means higher kinetic energy—and higher damage! (Tip: try applying a massive weight to a flying enemy and see what happens).\n" +
             "•  <b>Hardness:</b> From 1 to 10. A thrown pillow doesn't hurt, a thrown rock does: the harder the object, the higher the damage. With 3 or less it shatters on impact. On an enemy a low hardness makes every hit hurt more.\n" +
             "•  <b>Temperature:</b> Extreme heat can melt metal and ignite enemies, while extreme cold can pull off some neat magic tricks. Just be careful to not burn yourself!\n" +
-            "•  <b>Magnetism:</b> Pulls nearby metallic objects together. (Work in progress)\n" +
+            "•  <b>Magnetism:</b> Turns an object into a magnet: it drags the metal around it and tears the armor off the beetles.\n" +
             "\n" +
             "<b>Need health?</b> An apple a day keeps the doctor away. Grab apples from trees to heal up!";
 

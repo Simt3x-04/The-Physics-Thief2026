@@ -54,6 +54,7 @@ namespace PhysicsThief.Level
         private float yaw;
         private float lean;
         private float bank;
+        private bool wasDragged;
         private MotorSound motor;
 
         private void Start()
@@ -71,6 +72,19 @@ namespace PhysicsThief.Level
         private void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+
+            if (IsDragged)
+            {
+                FollowMagnet(dt);
+                return;
+            }
+            if (wasDragged)
+            {
+                wasDragged = false;     // free again: it climbs and picks a new route from here
+                velocity = Vector3.zero;
+                DragStep(false);
+                ChooseWaypoint();
+            }
 
             // Where to: slow down near the waypoint, then pick the next one.
             Vector3 toWaypoint = Flat(waypoint - position);
@@ -104,6 +118,41 @@ namespace PhysicsThief.Level
             Body.MovePosition(position);
             Body.MoveRotation(Quaternion.Euler(lean, yaw, bank));
             SpinParts(IsFrozen ? 0f : RotorSpeed * VelocityFactor);
+        }
+
+        private const float AboveMagnet = 2f;       // a magnet pulls it down to this height above it
+        private const float DraggedClearance = 1.2f;
+
+        /// <summary>The rotor goes on turning, in vain: it is dragged down over the magnet, unless something solid is in the way.</summary>
+        private void FollowMagnet(float dt)
+        {
+            wasDragged = true;
+            Vector3 toMagnet = MagnetCenter + Vector3.up * AboveMagnet - position;
+            float distance = toMagnet.magnitude;
+            Vector3 way = distance > 0.01f ? toMagnet / distance : Vector3.zero;
+
+            float step = Mathf.Min(DragStep(distance > 0.05f), distance);
+            if (step > 0f && IsSolidAhead(way, step)) step = DragStep(false);
+            position += way * step;
+            Speed = step / dt;
+
+            // It shakes while it is held.
+            lean = Mathf.MoveTowards(lean, 6f * Mathf.Sin(Time.time * 9f), LeanSpeed * 2f * dt);
+            bank = Mathf.MoveTowards(bank, 8f * Mathf.Sin(Time.time * 7f + 1f), LeanSpeed * 2f * dt);
+            Body.MovePosition(position);
+            Body.MoveRotation(Quaternion.Euler(lean, yaw, bank));
+        }
+
+        private bool IsSolidAhead(Vector3 way, float step)
+        {
+            int count = Physics.SphereCastNonAlloc(position + Vector3.up * 0.8f, DraggedClearance, way, hits, step + 0.3f, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = hits[i].collider;
+                if (other is TerrainCollider || other is CharacterController || other.attachedRigidbody != null) continue;
+                if (hits[i].distance > 0f) return true;     // 0 = it is already touching it: let it leave
+            }
+            return false;
         }
 
         /// <summary>
