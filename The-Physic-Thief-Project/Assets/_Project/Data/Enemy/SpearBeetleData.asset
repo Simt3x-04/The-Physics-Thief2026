@@ -25,7 +25,7 @@ MonoBehaviour:
   loseTargetRange: 10
   viewAngle: 120
   loseSightTime: 4
-  huntSpeed: 5
+  huntSpeed: 4.3
   mass: 0.01
   roamRadius: 0.5
   roamPauseTime: 0

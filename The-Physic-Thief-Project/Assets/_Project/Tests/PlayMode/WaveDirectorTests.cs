@@ -61,17 +61,22 @@ public class WaveDirectorTests
     public IEnumerator Grace_EndsOnlyWhenEveryUpgradeIsCollected()
     {
         List<SlotUpgradeItem> items = CreateUpgrades(2);
-        Create("Bonus").AddComponent<DurationUpgradeItem>();   // never collected: it must not count
+        var time = Create("Time").AddComponent<DurationUpgradeItem>();   // the upgrades of the time count too
         CreateLevel(gracePeriod: 100f, warningTime: 100f);
         yield return ClearFirstWave();
 
         Collect(items[0]);
         yield return null;
         yield return null;
-        Assert.Greater(director.GraceTimeLeft, 0f, "one upgrade is still missing");
-        StringAssert.StartsWith("UPGRADES 1/2, NEXT WAVE IN 1:", warning.Text);
+        Assert.Greater(director.GraceTimeLeft, 0f, "two upgrades are still missing");
+        StringAssert.StartsWith("UPGRADES 1/3, NEXT WAVE IN 3:", warning.Text, "grace period and countdown together");
 
         Collect(items[1]);
+        yield return null;
+        yield return null;
+        Assert.Greater(director.GraceTimeLeft, 0f, "the one of the time is still missing");
+
+        Collect(time);
         yield return null;
         yield return null;
         Assert.AreEqual(0f, director.GraceTimeLeft);
@@ -90,6 +95,39 @@ public class WaveDirectorTests
 
         Assert.AreEqual(0f, director.GraceTimeLeft);
         Assert.Greater(director.WarningTimeLeft, 9f, "only the countdown is left between the two waves");
+        Assert.IsFalse(spawner.IsRunning);
+    }
+
+    [UnityTest]
+    public IEnumerator BreakOfTheWave_JumpsToTheCountdown_WhenEveryUpgradeIsCollected()
+    {
+        List<SlotUpgradeItem> items = CreateUpgrades(2);
+        CreateLevel(gracePeriod: 0f, warningTime: 10f);
+        SetField(second, "breakBefore", 45f);
+        yield return Until(() => spawner.IsRunning && !spawner.IsSpawning);
+        Collect(items[0]);
+        yield return ClearFirstWave();
+        yield return null;
+        Assert.Greater(director.TimeToNextWave, 43f, "one upgrade is still missing: the whole pause");
+
+        Collect(items[1]);
+        yield return null;
+        yield return null;
+        Assert.AreEqual(0f, director.GraceTimeLeft);
+        Assert.That(director.WarningTimeLeft, Is.InRange(9f, 10f), "straight to the countdown");
+    }
+
+    [UnityTest]
+    public IEnumerator Grace_WithoutItsOwnCountdown_GetsOne_WhenEveryUpgradeIsCollected()
+    {
+        List<SlotUpgradeItem> items = CreateUpgrades(1);
+        CreateLevel(gracePeriod: 0f, warningTime: 0f, firstGracePeriod: 30f);
+        yield return Until(() => director.GraceTimeLeft > 0f);
+        Collect(items[0]);
+        yield return null;
+        yield return null;
+        Assert.AreEqual(0f, director.GraceTimeLeft);
+        Assert.That(director.WarningTimeLeft, Is.InRange(9f, 10f), "the wave does not come without a warning");
         Assert.IsFalse(spawner.IsRunning);
     }
 
@@ -157,7 +195,7 @@ public class WaveDirectorTests
         }
     }
 
-    private static void Collect(SlotUpgradeItem item)
+    private static void Collect(BriefcaseUpgradeItem item)
     {
         typeof(PowerUpItem).GetMethod("MarkCollected", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(item, null);
     }

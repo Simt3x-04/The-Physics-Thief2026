@@ -40,6 +40,7 @@ namespace PhysicsThief.Level
         private const float ArrivalSpeed = 1.5f;
         private const float LookAhead = 5f;         // it starts to climb this far before a rise of the ground
         private const float LeanSpeed = 30f;
+        private const float RotorSpeed = 50f;           // rim of the rotor, in m/s: much faster than it flies
 
         private readonly RaycastHit[] hits = new RaycastHit[64];
         private Vector3 home;
@@ -102,7 +103,7 @@ namespace PhysicsThief.Level
 
             Body.MovePosition(position);
             Body.MoveRotation(Quaternion.Euler(lean, yaw, bank));
-            SpinParts(IsFrozen ? 0f : -1f);
+            SpinParts(IsFrozen ? 0f : RotorSpeed * VelocityFactor);
         }
 
         /// <summary>

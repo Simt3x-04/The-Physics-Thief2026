@@ -14,18 +14,19 @@ namespace PhysicsThief.UI
     ///   DeathScreenCanvas  (Canvas, GraphicRaycaster, this component)
     ///     FadeOverlay        (Image, full-screen black, alpha animated)
     ///     DeathPanel
-    ///       GinoImage          (Image – assign spiral-eyes art, or leave default placeholder)
+    ///       GinoImage          (Image – the picture of Gino defeated)
     ///       NightmareLostLabel (TMP_Text – "Nightmare lost…")
     ///       RetryButton        ("Snooze and retry")
     ///       MainMenuButton
+    ///   The picture and the label are taken over by DeathResults, which builds the screen in code, like the ending screen.
     ///
     /// Wiring:
     ///   Assign playerHealth in the Inspector OR call Bind(healthComponent) from
     ///   LevelManager once the player is spawned.
     ///
     /// Retry integration:
-    ///   - Calls GameManager.Retry(). By default it loads the level again: everything starts from scratch.
-    ///   - With GameManager.RestartLevelOnRetry off it fires OnRetryRequested instead (back to the checkpoint):
+    ///   - Calls GameManager.Retry(). Before the first checkpoint (the end of the tutorial) it loads the level again.
+    ///   - After it (GameManager.RestartLevelOnRetry is false) it fires OnRetryRequested instead, back to the checkpoint:
     ///     LevelManager.RespawnPlayer() → player.Respawn(checkpoint.position) + playerHealth.ResetHealth().
     ///
     /// FADE: uses unscaled time (Coroutine with WaitForSecondsRealtime / Time.unscaledDeltaTime).
@@ -37,12 +38,17 @@ namespace PhysicsThief.UI
         [SerializeField] private Image      fadeOverlay;
 
         [Header("Content")]
-        [SerializeField] private Image   ginoImage;          // assign spiral-eyes art; placeholder is acceptable
-        [SerializeField] private TMP_Text nightmareLostLabel; // "Nightmare lost…"
+        [SerializeField] private Image   ginoImage;          // only its sprite is used
+        [Tooltip("The village, blurred and darkened behind everything.")]
+        [SerializeField] private Sprite  background;
+        [SerializeField] private TMP_Text nightmareLostLabel; // "Nightmare lost…": its text and font are used for the title
 
         [Header("Buttons")]
         [SerializeField] private Button retryButton;
         [SerializeField] private Button mainMenuButton;
+
+        [SerializeField] private float buttonsHeight = -372f;
+        [SerializeField] private float buttonsDistance = 270f;   // from the middle of the screen
 
         [Header("Animation")]
         [SerializeField] [Range(0f, 3f)] private float fadeDuration = 0.6f;
@@ -52,6 +58,7 @@ namespace PhysicsThief.UI
 
         // ───────────────────────────────────────────────────────────────────────
         private Coroutine _fadeRoutine;
+        private DeathResults _results;
 
         // ───────────────────────────────────────────────────────────────────────
         private void Awake()
@@ -64,13 +71,38 @@ namespace PhysicsThief.UI
             SetFadeAlpha(0f);
             SetFadeRaycast(false);  // only intercept clicks after the screen fades in
 
-            // No illustration assigned yet: hide the slot instead of showing an empty white box.
-            if (ginoImage != null) ginoImage.enabled = ginoImage.sprite != null;
+            BuildResults();
 
             // If health is pre-assigned in Inspector, bind immediately.
             if (playerHealth != null)
                 SubscribeToHealth(playerHealth);
         }
+
+        /// <summary>The cards of DeathResults take the place of the picture and of the label of the prefab.</summary>
+        private void BuildResults()
+        {
+            // The prefab leaves the field of the label empty: find it by name
+            foreach (TMP_Text text in deathPanel.GetComponentsInChildren<TMP_Text>(true))
+                if (nightmareLostLabel == null && text.name == "NightmareLostLabel") nightmareLostLabel = text;
+
+            if (ginoImage != null) ginoImage.gameObject.SetActive(false);
+            if (nightmareLostLabel != null) nightmareLostLabel.gameObject.SetActive(false);
+            _results = DeathResults.Create((RectTransform)deathPanel.transform, background,
+                                           ginoImage != null ? ginoImage.sprite : null,
+                                           nightmareLostLabel != null ? nightmareLostLabel.font : null,
+                                           nightmareLostLabel != null ? nightmareLostLabel.text : "Nightmare lost...");
+            PlaceButton(retryButton, -buttonsDistance);
+            PlaceButton(mainMenuButton, buttonsDistance);
+        }
+
+        private void PlaceButton(Button button, float x)
+        {
+            var rect = (RectTransform)button.transform;
+            rect.anchoredPosition = new Vector2(x, buttonsHeight);
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, ButtonHeight);
+        }
+
+        private const float ButtonHeight = 68f;
 
         private void OnDestroy()
         {
@@ -135,6 +167,7 @@ namespace PhysicsThief.UI
             SetFadeAlpha(0.75f);
 
             deathPanel.SetActive(true);
+            _results.Play();
             retryButton.Select();
             _fadeRoutine = null;
         }

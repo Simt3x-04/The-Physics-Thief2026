@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
+using UnityEngine.Serialization;
 using PhysicsThief.Core;
 
 namespace PhysicsThief.UI
@@ -13,6 +14,7 @@ namespace PhysicsThief.UI
     ///     PausePanel
     ///       ResumeButton
     ///       OptionsButton
+    ///       MainMenuButton
     ///     OptionsPanel  (OptionsPanel component)
     ///
     /// Esc ordering (matches spec):
@@ -35,7 +37,8 @@ namespace PhysicsThief.UI
         [Header("Buttons")]
         [SerializeField] private Button resumeButton;
         [SerializeField] private Button optionsButton;
-        [SerializeField] private Button quitButton;     // closes the game
+        [FormerlySerializedAs("quitButton")]
+        [SerializeField] private Button mainMenuButton;     // leaves the run and goes back to the main menu
 
         [Header("Input")]
         [SerializeField] private InputActionAsset inputActions;
@@ -52,7 +55,7 @@ namespace PhysicsThief.UI
 
             resumeButton.onClick.AddListener(OnResumeClicked);
             optionsButton.onClick.AddListener(OnOptionsClicked);
-            if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
+            if (mainMenuButton != null) mainMenuButton.onClick.AddListener(OnMainMenuClicked);
 
             // Ensure pause and options panels start hidden.
             pausePanel.SetActive(false);
@@ -85,16 +88,14 @@ namespace PhysicsThief.UI
             _cancelAction.performed -= OnCancelPerformed;
             resumeButton.onClick.RemoveListener(OnResumeClicked);
             optionsButton.onClick.RemoveListener(OnOptionsClicked);
-            if (quitButton != null) quitButton.onClick.RemoveListener(OnQuitClicked);
+            if (mainMenuButton != null) mainMenuButton.onClick.RemoveListener(OnMainMenuClicked);
         }
 
-        private void OnQuitClicked()
+        private void OnMainMenuClicked()
         {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;   // Application.Quit does nothing in the Editor
-#else
-            Application.Quit();
-#endif
+            if (GameManager.Instance == null) return;
+            LoadingScreen.PlaceNextUnder((RectTransform)mainMenuButton.transform);
+            GameManager.Instance.LoadMainMenu();
         }
 
         // ───────────────────────────────────────────────────────────────────────
@@ -102,6 +103,13 @@ namespace PhysicsThief.UI
 
         private void ApplyState(GameState state)
         {
+            // Going to the main menu: the panel stays up while it loads, with the loading bar under the button.
+            if (state == GameState.Loading && pausePanel.activeSelf)
+            {
+                resumeButton.interactable = optionsButton.interactable = mainMenuButton.interactable = false;
+                return;
+            }
+
             bool isPaused = state == GameState.Paused;
 
             // Keep options closed whenever we re-enter paused from a non-paused state.

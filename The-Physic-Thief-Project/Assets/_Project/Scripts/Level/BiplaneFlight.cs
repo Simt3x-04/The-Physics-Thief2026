@@ -6,7 +6,7 @@ namespace PhysicsThief.Level
     /// <summary>
     /// The old biplane that crosses the sky now and then (see BiplaneSpawner). It comes from far away, swoops low enough for
     /// the scanner over the point it was sent to, climbs away and disappears. It has the highest Velocity of the game
-    /// (70 m/s), leaves a trail of smoke and is heard long before it arrives.
+    /// (20 m/s), leaves a trail of smoke and is heard long before it arrives.
     /// </summary>
     public class BiplaneFlight : MovingProp
     {

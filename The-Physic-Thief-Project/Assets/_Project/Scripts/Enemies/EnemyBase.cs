@@ -89,8 +89,8 @@ namespace PhysicsThief.Enemies
         public bool IsTrainingDummy { get; private set; }
 
         /// <summary>
-        /// It always knows where the player is and never gives up, from anywhere on the map: every enemy of a wave.
-        /// The others (tests, enemies placed by hand) still have to see him first.
+        /// It always knows where the player is and never gives up, from anywhere on the map: every enemy of a wave, sooner or
+        /// later (see HuntLater). The others (tests, enemies placed by hand) have to see him and can lose him again.
         /// </summary>
         public bool IsHunting { get; private set; }
 
@@ -103,6 +103,18 @@ namespace PhysicsThief.Enemies
             IsHunting = true;
             Hunters.Add(this);
         }
+
+        /// <summary>
+        /// It has not noticed the player yet: it minds its own business until it sees him, is hit or has something pasted on
+        /// it, and starts hunting him anyway after these seconds.
+        /// </summary>
+        public void HuntLater(float seconds)
+        {
+            if (!IsHunting) huntAt = Time.time + Mathf.Max(0f, seconds);
+        }
+
+        private float huntAt = -1f;     // negative = it never starts by itself
+        private bool IsUnaware => !IsHunting && huntAt >= 0f;
 
         // Kept apart from each other while they run, see ChaseTarget.
         private static readonly System.Collections.Generic.List<EnemyBase> Hunters = new System.Collections.Generic.List<EnemyBase>();
@@ -172,6 +184,7 @@ namespace PhysicsThief.Enemies
         protected virtual void Update()
         {
             if (IsDead || IsEmerging) return;
+            if (IsUnaware && Time.time >= huntAt) Hunt();
             if (IsBurning) healthComp.TakeDamage(burnDamagePerSecond * Time.deltaTime);   // fire ignores armor
             if (IsDead || IsFrozen || IsLaunched || IsTrainingDummy) return;
             stateMachine.Tick(this);
@@ -181,6 +194,7 @@ namespace PhysicsThief.Enemies
         public virtual void TakeDamage(float amount)
         {
             if (IsDead) return;
+            if (IsUnaware) Hunt();
             healthComp.TakeDamage(data.ApplyDamageReduction(amount));
 
             if (IsDead || Time.time < nextHitSoundTime) return;   // killed: Die has played the death sound
@@ -244,7 +258,9 @@ namespace PhysicsThief.Enemies
                 if(Vector3.Angle(forward, toTarget) > data.ViewAngle*0.5f) return false;
             }
 
-            return HasLineOfSight();
+            if(!HasLineOfSight()) return false;
+            if(IsUnaware) Hunt();
+            return true;
         }
 
         public void FaceTarget(float turnSpeed){
@@ -455,6 +471,7 @@ namespace PhysicsThief.Enemies
         {
             if (IsDead) return;
             bool pasted = physObj.HasOverride(type);
+            if (pasted && IsUnaware) Hunt();
 
             if (type == AttributeType.Mass)
             {

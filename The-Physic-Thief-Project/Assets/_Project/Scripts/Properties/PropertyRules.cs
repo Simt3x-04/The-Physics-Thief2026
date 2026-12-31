@@ -10,7 +10,7 @@ namespace PhysicsThief.Properties
         private static readonly float[] Max = { 1000f, 70f, 500f, 2f, 10f };
         private static readonly float[] Default = { 1f, 0f, 20f, 0f, 1f };   // room temperature 20 C
 
-        /// <summary>Cap on PASTED values (e.g. max mass 1000 kg, max velocity 70 m/s, the one of the biplane).</summary>
+        /// <summary>Cap on PASTED values (e.g. max mass 1000 kg, max velocity 70 m/s).</summary>
         public static float Clamp(AttributeType type, float value)
         {
             int i = (int)type;

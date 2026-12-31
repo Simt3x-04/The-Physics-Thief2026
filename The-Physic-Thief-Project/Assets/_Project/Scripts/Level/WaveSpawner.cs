@@ -11,9 +11,10 @@ namespace PhysicsThief.Level
 {
     /// <summary>
     /// Spawns ONE wave of enemies and tracks it: the wave is complete when every spawned enemy is dead.
-    /// Its enemies hunt the player from the moment they appear, wherever he is (EnemyBase.Hunt, EnemyPathfinder).
-    /// A wave can spawn one enemy after the other at the spawn points, or out of the ground all around the player within a
-    /// few seconds (WaveData.SpawnTogether).
+    /// Its enemies look around for a moment (WaveData.NoticeDelay), then hunt the player wherever he is (EnemyBase.Hunt,
+    /// EnemyPathfinder): nobody is left behind, and the wave always comes to an end.
+    /// A wave can spawn one enemy after the other at the spawn points, or out of the ground all around the player
+    /// (WaveData.SpawnTogether). In both cases no more than MaxAlive are on the field at the same time.
     /// It does not know about sets, grace periods or the boss: a wave director will call StartWave()
     /// and listen to WaveCompleted to chain the waves.
     ///
@@ -50,14 +51,15 @@ namespace PhysicsThief.Level
         // farther, still on the side he is looking at, each one as far as possible from the others.
         private const int FirstOnes = 3;
         private const float FirstAngle = 38f;           // degrees on each side of where he looks (he sees about 50)
-        private const float FirstNearest = 8f, FirstFarthest = 13f;     // meters
+        private const float FirstNearest = 12f, FirstFarthest = 18f;    // meters
         private const float FrontAngle = 52f;
         private const float SideShare = 0.15f;          // of the wave: these come last, from his sides
         private const float SideAngle = 115f;
-        private const float ClosestToPlayer = 8f;
-        private const float NextNearest = 15f;          // the fourth; the last one is at FarthestRatio times WaveData.SpawnDistance
+        private const float ClosestToPlayer = 10f;
+        private const float NextNearest = 20f;          // the fourth; the last one is at FarthestRatio times WaveData.SpawnDistance
         private const float FarthestRatio = 1.15f;
-        private const float LongestGap = 1.5f;          // seconds between two enemies
+        private const float LongestGap = 3f;            // seconds between two enemies
+        private const float LookAway = 100f;            // degrees on each side of "away from the player" for one that has not noticed him
         private const float GroundWarning = 1.3f;       // seconds the ground trembles before each one
         private const float PathfinderWait = 5f;
         private const float HelperNearest = 4f, HelperFarthest = 18f;   // meters from the one who called them
@@ -332,7 +334,9 @@ namespace PhysicsThief.Level
         {
             EnemyBase enemy = Instantiate(prefab, position, rotation, enemyParent);
             PlaceOnGround(enemy, position.y);
-            enemy.Hunt();
+            float noticeDelay = CurrentWave != null ? CurrentWave.NoticeDelay : 0f;
+            if (noticeDelay > 0f) enemy.HuntLater(noticeDelay * UnityEngine.Random.Range(0.7f, 1.3f));
+            else enemy.Hunt();
 
             enemy.Died += OnEnemyDied;
             enemy.CalledForHelp += OnCalledForHelp;
@@ -345,7 +349,7 @@ namespace PhysicsThief.Level
 
         /// <summary>
         /// One enemy after the other, each one placed around where the player is at that moment: those in front of him and
-        /// the others in turn.
+        /// the others in turn. When MaxAlive are on the field, the next one waits for one of them to die.
         /// </summary>
         private IEnumerator SpawnAroundPlayer(WaveData waveData)
         {
@@ -360,6 +364,7 @@ namespace PhysicsThief.Level
             for (int i = 0; i < prefabs.Count; i++)
             {
                 if (i > 0) yield return new WaitForSeconds(gap * UnityEngine.Random.Range(0.7f, 1.3f));
+                while (MaxAlive > 0 && alive.Count >= MaxAlive) yield return null;
 
                 FindPlayer();
                 RemainingToSpawn--;
@@ -421,7 +426,11 @@ namespace PhysicsThief.Level
             usedPlaces.Add(place);
             Vector3 look = player != null ? player.position - place : Vector3.forward;
             look.y = 0f;
-            EnemyBase enemy = Spawn(prefab, place, Quaternion.LookRotation(look));
+            Quaternion rotation = Quaternion.LookRotation(look);
+            // Not looking at him yet: there is time to see it first
+            if (CurrentWave != null && CurrentWave.NoticeDelay > 0f)
+                rotation *= Quaternion.Euler(0f, 180f + UnityEngine.Random.Range(-LookAway, LookAway), 0f);
+            EnemyBase enemy = Spawn(prefab, place, rotation);
             GroundEmergence.Begin(enemy, GroundWarning);
             AudioManager.PlayAt(SfxKeys.Emerge, place);
         }

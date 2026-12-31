@@ -21,11 +21,11 @@ MonoBehaviour:
   attackDamage: 15
   attackRange: 1.5
   attackCooldown: 3
-  detectionRange: 12
+  detectionRange: 10
   loseTargetRange: 18
   viewAngle: 110
   loseSightTime: 3
-  huntSpeed: 4.5
+  huntSpeed: 4
   mass: 0.01
   roamRadius: 6
   roamPauseTime: 1

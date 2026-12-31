@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine.InputSystem;
+using PhysicsThief.UI;
 
 namespace PhysicsThief.Tutorial
 {
@@ -16,6 +17,10 @@ namespace PhysicsThief.Tutorial
     /// Stage 5 - Fight: a still carrot (TutorialTarget) appears in front of the player, who hits it with launched objects
     ///           until it is defeated.
     /// Stage 6 - First wave: a standard wave of three carrots (TutorialWave), with tips on good combos.
+    ///
+    /// The tips explain the properties while the player uses them. They follow the rules of DamageRules, HardnessReactor and
+    /// EnemyBase: in an impact speed and hardness weigh the most, up to hardness 3 things shatter, a soft target takes more
+    /// damage, 100+ burns organic enemies (carrots are Organic), 0 or less freezes, a huge mass pins.
     /// </summary>
     internal static class TutorialStages
     {
@@ -38,7 +43,7 @@ namespace PhysicsThief.Tutorial
 
         private static TutorialStage Movement()
         {
-            var stage = new TutorialStage { Title = "Movement", Hint = "Try every command to continue" };
+            var stage = new TutorialStage { Title = "Movement" };
             stage.Tasks.Add(new PressKeysTask("Move",
                 new[] { Key.W, Key.A, Key.S, Key.D }, new[] { "W", "A", "S", "D" }));
             stage.Tasks.Add(new PressKeysTask("Jump", new[] { Key.Space }, new[] { "Space" }));
@@ -53,8 +58,19 @@ namespace PhysicsThief.Tutorial
         // copying = a number pressed while scanning, and the property really landed in the briefcase.
         private static TutorialStage Copy(TutorialPlayerEvents player)
         {
-            var stage = new TutorialStage { Title = "Copy properties", Hint = "Copy a property, then discard it" };
-            stage.Tasks.Add(new HoldTask("Scan", new[] { "RMB" }, "Hold on an object", ScanHoldSeconds,
+            var stage = new TutorialStage
+            {
+                Title = "Copy properties",
+                Hint = "Copy a property, then discard it",
+                Tips = new[]
+                {
+                    "Velocity is how fast an object flies when you launch it",
+                    "Hardness goes from 1 to 10: the harder an object, the more its hits hurt",
+                    "Mass is the weight: a heavy object hits harder than a light one",
+                    "Things that move have Velocity to copy, rocks and metal have Hardness"
+                }
+            };
+            stage.Tasks.Add(new HoldTask("Scan", new[] { MouseIcons.RightKey }, "Hold on an object", ScanHoldSeconds,
                 kb => player.IsScanningSomething));
             stage.Tasks.Add(new ConditionTask("Copy", new[] { "1-5" }, "Press a number while scanning",
                 () => player.Copied > 0));
@@ -67,12 +83,22 @@ namespace PhysicsThief.Tutorial
         // the object has been launched). The briefcase may be empty after the discard of stage 2, hence the hint.
         private static TutorialStage Paste(TutorialPlayerEvents player)
         {
-            var stage = new TutorialStage { Title = "Paste properties", Hint = "Copy a property, paste it on another object" };
+            var stage = new TutorialStage
+            {
+                Title = "Paste properties",
+                Hint = "Copy a property, paste it on another object",
+                Tips = new[]
+                {
+                    "To launch: copy a Velocity, hold the button on an object, aim the arrow, release",
+                    "More Velocity = a faster throw and more damage",
+                    "With Hardness 3 or less an object breaks when it hits something, from 4 up it holds"
+                }
+            };
             stage.Tasks.Add(new ConditionTask("Select", new[] { "1-5" }, "Pick a full slot, not scanning",
                 () => player.SelectedFullSlots > 0 || player.Pasted > 0));
-            stage.Tasks.Add(new ConditionTask("Paste", new[] { "LMB" }, "Click on an object",
+            stage.Tasks.Add(new ConditionTask("Paste", new[] { MouseIcons.LeftKey }, "Click on an object",
                 () => player.Pasted > 0));
-            stage.Tasks.Add(new ConditionTask("Launch", new[] { "LMB" }, "Velocity: hold, aim, release",
+            stage.Tasks.Add(new ConditionTask("Launch", new[] { MouseIcons.LeftKey }, "Velocity: hold, aim, release",
                 () => player.VelocitiesLaunched > 0));
             return stage;
         }
@@ -80,10 +106,19 @@ namespace PhysicsThief.Tutorial
         // Without scanning, the number keys toggle the selection of the slots, and a paste uses every selected slot at once.
         private static TutorialStage Combo(TutorialPlayerEvents player)
         {
-            var stage = new TutorialStage { Title = "Combo", Hint = "Paste several properties at once" };
+            var stage = new TutorialStage
+            {
+                Title = "Combo",
+                Hint = "Paste several properties at once",
+                Tips = new[]
+                {
+                    "Velocity makes it fly, Hardness makes it hurt: together they are a deadly shot",
+                    "A soft object does little damage even when it is fast: add Hardness"
+                }
+            };
             stage.Tasks.Add(new ConditionTask("Select", new[] { "1-5" }, "Select two different properties",
                 () => player.SelectedFullSlots >= 2));
-            stage.Tasks.Add(new ConditionTask("Combine", new[] { "LMB" }, "Paste them on one object",
+            stage.Tasks.Add(new ConditionTask("Combine", new[] { MouseIcons.LeftKey }, "Paste them on one object",
                 () => player.Combos > 0));
             return stage;
         }
@@ -95,9 +130,15 @@ namespace PhysicsThief.Tutorial
             {
                 Title = "Fight",
                 Hint = "Launch objects at the carrot",
-                Maintain = target.Maintain
+                Maintain = target.Maintain,
+                Tips = new[]
+                {
+                    "Paste a Velocity on an object near you and aim it at the carrot",
+                    "Too little damage? Use a faster Velocity, or add Hardness to the object",
+                    "Paste a low Hardness on the carrot: every hit will hurt it more"
+                }
             };
-            stage.Tasks.Add(new ConditionTask("Hit", new[] { "LMB" }, "Launch something at the carrot",
+            stage.Tasks.Add(new ConditionTask("Hit", new[] { MouseIcons.LeftKey }, "Launch something at the carrot",
                 () => target.WasHit));
             stage.Tasks.Add(new ProgressTask("Defeat", new[] { "HP" }, "Keep hitting until it falls",
                 () => target.DamageTaken));
@@ -105,8 +146,6 @@ namespace PhysicsThief.Tutorial
         }
 
         // A real wave of carrots (they move and attack), with tips on good combos in turn at the bottom of the card.
-        // The tips follow the rules of DamageRules and EnemyBase: hardness weighs the most in an impact, a soft target
-        // takes more damage, 100+ burns organic enemies (carrots are Organic), 0 or less freezes, a huge mass pins.
         private static TutorialStage Wave(TutorialWave wave)
         {
             var stage = new TutorialStage
@@ -117,12 +156,12 @@ namespace PhysicsThief.Tutorial
                 Maintain = wave.Maintain,
                 Tips = new[]
                 {
-                    "Tip: Hardness + Velocity = a deadly shot",
-                    "Tip: heavy, hard objects hit harder",
-                    "Tip: paste low Hardness on it, then hit it",
-                    "Tip: Temperature 100+ sets carrots on fire",
-                    "Tip: Temperature below 0 freezes them",
-                    "Tip: a huge Mass pins them to the ground"
+                    "Hardness + Velocity on the same object = a deadly shot",
+                    "Paste a low Hardness on a carrot, then hit it: it takes more damage",
+                    "Temperature 100 or more sets carrots on fire",
+                    "Temperature 0 or less freezes them",
+                    "A huge Mass pins them to the ground",
+                    "Hurt? Press E on an apple to heal"
                 }
             };
             stage.Tasks.Add(new ProgressTask("Clear", new[] { "Wave" }, "Defeat every carrot",

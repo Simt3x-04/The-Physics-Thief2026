@@ -27,12 +27,21 @@ namespace PhysicsThief.Core
         public TMP_FontAsset TutorialFont => tutorialFont;
 
         [Header("Retry")]
-        [Tooltip("On: 'Snooze and retry' loads the level again, so everything is as in a new game: start point, briefcase, " +
-                 "power-ups, puzzles, props and waves. Off: the player goes back to the last checkpoint and keeps the progress.")]
+        [Tooltip("What 'Snooze and retry' does before the first checkpoint (the end of the tutorial). On: it loads the level again, " +
+                 "as in a new game. Off: the player respawns and keeps the progress. After a checkpoint he always keeps it.")]
         [SerializeField] private bool restartLevelOnRetry = true;
 
         /// <summary>True if "Snooze and retry" loads the level again instead of going back to the last checkpoint.</summary>
-        public bool RestartLevelOnRetry => restartLevelOnRetry;
+        public bool RestartLevelOnRetry => restartLevelOnRetry && !CheckpointReached;
+
+        /// <summary>True once a wave has been cleared in this level: from then on a death only costs the wave being fought.</summary>
+        public bool CheckpointReached { get; private set; }
+
+        /// <summary>Called by the WaveDirector at the end of every wave, the one of the tutorial included.</summary>
+        public void ReachCheckpoint()
+        {
+            CheckpointReached = true;
+        }
 
         [Header("Status (read-only at runtime)")]
         [SerializeField] private int currentLevel;
@@ -117,6 +126,8 @@ namespace PhysicsThief.Core
             }
 
             SetState(GameState.Loading);
+            CheckpointReached = false;   // the scene starts again from scratch
+            StopRunTimer();              // left in the middle of a run: its clock must not go on in the next one
 
             LoadingScreen.Show();
             yield return null;   // draw the loading indicator before the heavy work starts
@@ -172,7 +183,7 @@ namespace PhysicsThief.Core
         {
             if (gameState != GameState.GameOver) return;
 
-            if (restartLevelOnRetry)
+            if (RestartLevelOnRetry)
             {
                 // The guide has just been read: H opens it again.
                 StartCoroutine(LoadSceneRoutine(SceneManager.GetActiveScene().name, GameState.Playing, allowTutorial: false));

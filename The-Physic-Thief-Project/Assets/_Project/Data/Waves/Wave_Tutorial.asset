@@ -17,6 +17,7 @@ MonoBehaviour:
   spawnTogether: 1
   spawnDistance: 16
   spawnWindow: 3
+  noticeDelay: 3
   groups:
   - enemyPrefab: {fileID: 793317266667570282, guid: 744bef8498798ad4eb1829e868060c42, type: 3}
     count: 3

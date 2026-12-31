@@ -31,16 +31,19 @@ namespace PhysicsThief.Level
         [SerializeField] private string displayName = "Wave";
         [Tooltip("Max enemies alive at the same time. When reached, the next enemy spawns only after one dies. 0 = no cap.")]
         [Min(0)] [SerializeField] private int maxAliveEnemies = 4;
-        [Tooltip("The whole wave comes out of the ground within a few seconds, all around the player and most of it in front of him. " +
-                 "The cap and the times of the groups do not count then.")]
+        [Tooltip("The wave comes out of the ground around the player, most of it in front of him, one enemy after the other. " +
+                 "The times of the groups do not count then; the cap does: with it the others wait until there is room.")]
         [SerializeField] private bool spawnTogether;
         [Tooltip("Spawn Together: the first three come out near the player, in front of him, the others farther and farther up to " +
                  "about this distance (meters). The larger it is, the farther they are from each other.")]
         [Min(6f)] [SerializeField] private float spawnDistance = 28f;
         [Tooltip("Spawn Together: seconds between the first and the last enemy.")]
         [Min(0f)] [SerializeField] private float spawnWindow = 7f;
+        [Tooltip("Seconds (more or less) an enemy looks around before it starts hunting the player. It notices him earlier if it sees " +
+                 "him, is hit or has something pasted on it. 0 = it hunts him from the moment it appears.")]
+        [Min(0f)] [SerializeField] private float noticeDelay;
         [Tooltip("Seconds of pause before this wave, its 'another wave is coming' countdown included. " +
-                 "It always lasts this long, whatever the player collects. Negative = the pause is the one set in the step of the WaveDirector.")]
+                 "With every upgrade collected only the countdown is left. Negative = the pause is the one set in the step of the WaveDirector.")]
         [SerializeField] private float breakBefore = -1f;
         [SerializeField] private List<SpawnGroup> groups = new List<SpawnGroup>();
 
@@ -49,6 +52,7 @@ namespace PhysicsThief.Level
         public bool SpawnTogether => spawnTogether;
         public float SpawnDistance => spawnDistance;
         public float SpawnWindow => spawnWindow;
+        public float NoticeDelay => noticeDelay;
         public float BreakBefore => breakBefore;
         public bool HasOwnBreak => breakBefore >= 0f;
         public IReadOnlyList<SpawnGroup> Groups => groups;
@@ -70,6 +74,7 @@ namespace PhysicsThief.Level
             maxAliveEnemies = Mathf.Max(0, maxAliveEnemies);
             spawnDistance = Mathf.Max(6f, spawnDistance);
             spawnWindow = Mathf.Max(0f, spawnWindow);
+            noticeDelay = Mathf.Max(0f, noticeDelay);
             foreach (SpawnGroup g in groups)
             {
                 if (g == null) continue;

@@ -15,11 +15,11 @@ namespace PhysicsThief.UI
     public class EndingResults : MonoBehaviour
     {
         // Canvas units, reference 1920x1080
-        private const float CardHeight = 540f;
-        private const float CardY = 0f;
-        private const float PictureWidth = 800f, ResultsWidth = 660f;
-        private const float Gap = 40f;
-        private const float Pad = 34f;
+        internal const float CardHeight = 540f;
+        internal const float CardY = 0f;
+        internal const float PictureWidth = 800f, ResultsWidth = 660f;
+        internal const float Gap = 40f;
+        internal const float Pad = 34f;
         private const float DialSize = 104f;
         private const float RowHeight = 58f, RowGap = 10f;
         private const float CountSeconds = 1.4f;        // the time runs up to the final one
@@ -60,23 +60,28 @@ namespace PhysicsThief.UI
 
         private void Build(Sprite background, Sprite scene)
         {
+            BuildBackdrop(transform, background, new Color(0.035f, 0.05f, 0.12f, background != null ? 0.72f : 0.4f));
+            BuildTitle();
+            float left = -(PictureWidth + Gap + ResultsWidth) * 0.5f;
+            picture = Card("Picture", transform, left + PictureWidth * 0.5f, PictureWidth, out pictureGroup);
+            BuildPicture(picture, scene, font, "Wake up, Gino! You are late for the math exam...");
+            results = Card("Card", transform, left + PictureWidth + Gap + ResultsWidth * 0.5f, ResultsWidth, out resultsGroup);
+            BuildResults();
+        }
+
+        /// <summary>The village, blurred, under a layer of 'shade'. Also behind the death screen.</summary>
+        internal static void BuildBackdrop(Transform parent, Sprite background, Color shade)
+        {
             if (background != null)
             {
-                Image village = Picture("Village", transform, background);
+                Image village = Picture("Village", parent, background);
                 var fitter = village.gameObject.AddComponent<AspectRatioFitter>();      // covers any shape of screen
                 fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
                 fitter.aspectRatio = background.rect.width / background.rect.height;
             }
-            Image night = Picture("Night", transform, null);
-            night.color = new Color(0.035f, 0.05f, 0.12f, background != null ? 0.72f : 0.4f);
+            Image night = Picture("Night", parent, null);
+            night.color = shade;
             Fill(night.rectTransform);
-
-            BuildTitle();
-            float left = -(PictureWidth + Gap + ResultsWidth) * 0.5f;
-            picture = Card("Picture", left + PictureWidth * 0.5f, PictureWidth, out pictureGroup);
-            BuildPicture(scene);
-            results = Card("Card", left + PictureWidth + Gap + ResultsWidth * 0.5f, ResultsWidth, out resultsGroup);
-            BuildResults();
         }
 
         private void BuildTitle()
@@ -96,9 +101,11 @@ namespace PhysicsThief.UI
             thanks.text = "Thanks for playing";
         }
 
-        private void BuildPicture(Sprite scene)
+        /// <summary>Fills a card with the picture, in rounded corners, and a line of text under it.</summary>
+        internal static void BuildPicture(RectTransform picture, Sprite scene, TMP_FontAsset font, string captionText)
         {
-            RectTransform frame = RunTimerUI.Rounded("Frame", picture, Color.white, 2.2f);
+            // Dark: a thread of its color shows at the edges, because the card is tilted
+            RectTransform frame = RunTimerUI.Rounded("Frame", picture, new Color(0.05f, 0.06f, 0.14f, 1f), 2.2f);
             const float border = 16f, caption = 58f;
             frame.anchorMin = Vector2.zero;
             frame.anchorMax = Vector2.one;
@@ -115,7 +122,7 @@ namespace PhysicsThief.UI
 
             TextMeshProUGUI text = RunTimerUI.Write("Caption", picture, font, 28f, RunTimerUI.TextColor, TextAlignmentOptions.Center);
             RunTimerUI.Place(text.rectTransform, border, CardHeight - border - caption + 10f, PictureWidth - border * 2f, 44f);
-            text.text = "Wake up, Gino! You are late for the math exam...";
+            text.text = captionText;
             text.enableAutoSizing = true;
             text.fontSizeMin = 16f;
             text.fontSizeMax = 28f;
@@ -172,9 +179,9 @@ namespace PhysicsThief.UI
             return circle;
         }
 
-        private RectTransform Card(string objectName, float x, float width, out CanvasGroup group)
+        internal static RectTransform Card(string objectName, Transform parent, float x, float width, out CanvasGroup group)
         {
-            RectTransform card = RunTimerUI.Rounded(objectName, transform, RunTimerUI.PanelColor, 0.9f);
+            RectTransform card = RunTimerUI.Rounded(objectName, parent, RunTimerUI.PanelColor, 0.9f);
             card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
             card.anchoredPosition = new Vector2(x, CardY);
             card.sizeDelta = new Vector2(width, CardHeight);
@@ -211,7 +218,7 @@ namespace PhysicsThief.UI
             text.text = content;
         }
 
-        private static Image Picture(string objectName, Transform parent, Sprite sprite)
+        internal static Image Picture(string objectName, Transform parent, Sprite sprite)
         {
             var go = new GameObject(objectName, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
@@ -221,7 +228,7 @@ namespace PhysicsThief.UI
             return image;
         }
 
-        private static void Fill(RectTransform rect)
+        internal static void Fill(RectTransform rect)
         {
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;

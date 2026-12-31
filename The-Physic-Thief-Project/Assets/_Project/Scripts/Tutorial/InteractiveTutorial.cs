@@ -30,8 +30,9 @@ namespace PhysicsThief.Tutorial
     {
         private const float PopWaitSeconds = 0.35f;   // lets the last key cap finish its pop before "Well done!"
         private const float WellDoneSeconds = 1.5f;
-        private const float OutroSeconds = 5f;        // "Well done!" with a closing message (TutorialStage.Outro)
-        private const float TipSeconds = 5f;          // each tip (and the hint before them) stays this long
+        private const float OutroSeconds = 3f;        // "Well done!" with a closing message (TutorialStage.Outro)
+        private const float HintSeconds = 5f;         // the goal of the stage stays this long before the first tip
+        private const float TipSeconds = 9f;          // each tip stays this long: time to read it while doing something else
 
         private static InteractiveTutorial active;
 
@@ -64,6 +65,7 @@ namespace PhysicsThief.Tutorial
         private TutorialWave wave;
         private TutorialCardView view;
         private float tipTimer;
+        private bool tipShown;
         private int nextTip;
         private List<TutorialStage> stages;
         private int stageIndex;
@@ -176,19 +178,21 @@ namespace PhysicsThief.Tutorial
             player.ResetCounts();   // what was done in an earlier stage does not count
             view.Show(Stage);
             tipTimer = 0f;
+            tipShown = false;
             nextTip = 0;
             Stage.Maintain?.Invoke();
         }
 
-        /// <summary>The hint first, then the tips of the stage in turn (if it has any), TipSeconds each.</summary>
+        /// <summary>The goal of the stage first (HintSeconds), then its tips in turn, TipSeconds each. A single tip stays.</summary>
         private void RotateTips()
         {
             string[] tips = Stage.Tips;
-            if (tips == null || tips.Length == 0) return;
+            if (tips == null || tips.Length == 0 || tipShown && tips.Length == 1) return;
 
             tipTimer += Time.deltaTime;
-            if (tipTimer < TipSeconds) return;
+            if (tipTimer < (tipShown ? TipSeconds : HintSeconds)) return;
             tipTimer = 0f;
+            tipShown = true;
             view.SetHint(tips[nextTip]);
             nextTip = (nextTip + 1) % tips.Length;
         }

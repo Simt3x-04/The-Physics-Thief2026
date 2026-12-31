@@ -841,6 +841,7 @@ MonoBehaviour:
   deathPanel: {fileID: 1075065113364323373}
   fadeOverlay: {fileID: 6843083652930556281}
   ginoImage: {fileID: 8444562924482679574}
+  background: {fileID: 21300000, guid: 86292421c3fd4deda2bf7f45e9cb4097, type: 3}
   nightmareLostLabel: {fileID: 0}
   retryButton: {fileID: 3659442880564695966}
   mainMenuButton: {fileID: 6182259098079334129}

@@ -493,7 +493,7 @@ public class WaveSpawnerTests
     }
 
     // ------------------------------------------------------------------
-    // 15. A wave that spawns together ignores the cap and appears within a few seconds around the player, well spaced
+    // 15. A wave that spawns together ignores its times and appears within a few seconds around the player, well spaced
     // ------------------------------------------------------------------
     [UnityTest]
     public IEnumerator Wave_SpawnTogether_AppearsAroundThePlayer_WellSpaced()
@@ -504,14 +504,14 @@ public class WaveSpawnerTests
         spawned.Add(ground);
 
         var spawner = DefaultSpawner();
-        var wave = CreateWave(2, Group(EnemyPrefab(), 3, 5f), Group(EnemyPrefab(), 3, 0f, 5f));
+        var wave = CreateWave(0, Group(EnemyPrefab(), 3, 5f), Group(EnemyPrefab(), 3, 0f, 5f));
         SetField(wave, "spawnTogether", true);
 
         Assert.IsTrue(spawner.StartWave(wave));
         float limit = Time.time + 8f;
         while (spawner.IsSpawning && Time.time < limit) yield return null;
 
-        Assert.AreEqual(6, spawner.AliveCount, "The whole wave should appear, whatever its cap and its times");
+        Assert.AreEqual(6, spawner.AliveCount, "The whole wave should appear, whatever its times");
         foreach (EnemyBase enemy in spawner.AliveEnemies)
         {
             Assert.IsTrue(enemy.IsHunting, "The enemies of a wave always hunt the player");
@@ -520,5 +520,32 @@ public class WaveSpawnerTests
                 if (other != enemy)
                     Assert.Greater(Vector3.Distance(enemy.transform.position, other.transform.position), 2f, "Too close to each other");
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 16. The cap also counts for a wave that spawns together: the others wait for a free place
+    // ------------------------------------------------------------------
+    [UnityTest]
+    public IEnumerator Wave_SpawnTogether_KeepsToTheCap()
+    {
+        var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        ground.transform.position = new Vector3(0f, -0.5f, 0f);
+        ground.transform.localScale = new Vector3(120f, 1f, 120f);
+        spawned.Add(ground);
+
+        var spawner = DefaultSpawner();
+        var wave = CreateWave(2, Group(EnemyPrefab(), 4));
+        SetField(wave, "spawnTogether", true);
+        SetField(wave, "spawnWindow", 1f);
+
+        Assert.IsTrue(spawner.StartWave(wave));
+        float end = Time.time + 4f;
+        while (Time.time < end)
+        {
+            Assert.LessOrEqual(spawner.AliveCount, 2, "More enemies than the cap");
+            yield return null;
+        }
+        Assert.AreEqual(2, spawner.AliveCount, "Two should be out");
+        Assert.IsTrue(spawner.IsSpawning, "The other two should still be waiting");
     }
 }

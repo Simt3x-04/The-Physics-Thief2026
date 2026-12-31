@@ -46,7 +46,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 312351429898639615, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       propertyPath: baselineProperties.Array.data[1].value
-      value: 50
+      value: 12
       objectReference: {fileID: 0}
     - target: {fileID: 312351429898639615, guid: 39e388ad6020b5d4c991065ec271908d, type: 3}
       propertyPath: baselineProperties.Array.data[4].value

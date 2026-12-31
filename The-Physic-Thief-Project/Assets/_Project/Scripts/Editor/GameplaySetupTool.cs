@@ -211,7 +211,7 @@ namespace PhysicsThief.EditorTools
             var so = new SerializedObject(director);
             var steps = so.FindProperty("steps");
             steps.arraySize = 3;
-            SetStep(steps.GetArrayElementAtIndex(0), waveSpawner, first, gracePeriod: 30f, endGraceWithUpgrades: false);
+            SetStep(steps.GetArrayElementAtIndex(0), waveSpawner, first, gracePeriod: 30f);
             SetStep(steps.GetArrayElementAtIndex(1), waveSpawner, second, gracePeriod: 60f, warningTime: 10f);
             SetStep(steps.GetArrayElementAtIndex(2), bossSpawner, boss);
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -232,12 +232,11 @@ namespace PhysicsThief.EditorTools
         }
 
         private static void SetStep(SerializedProperty step, WaveSpawner spawner, WaveData wave,
-            float gracePeriod = 0f, float warningTime = 0f, bool endGraceWithUpgrades = true)
+            float gracePeriod = 0f, float warningTime = 0f)
         {
             step.FindPropertyRelative("spawner").objectReferenceValue = spawner;
             step.FindPropertyRelative("wave").objectReferenceValue = wave;
             step.FindPropertyRelative("gracePeriod").floatValue = gracePeriod;
-            step.FindPropertyRelative("endGraceWhenUpgradesCollected").boolValue = endGraceWithUpgrades;
             step.FindPropertyRelative("warningTime").floatValue = warningTime;
         }
 

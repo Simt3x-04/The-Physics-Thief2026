@@ -12,9 +12,10 @@ namespace PhysicsThief.Level
     /// <summary>
     /// Chains the waves of a level on top of the WaveSpawner: each step starts when the previous one has been cleared,
     /// the last one being the final boss. A boss spawned by a step starts fighting at once.
-    /// - "Snooze and retry": the enemies of the current step are removed and the step starts again; cleared steps stay
-    ///   cleared (the player keeps the progress, like with a checkpoint).
-    /// - A step can have a grace period before it: a quiet time to explore, that ends early when every slot upgrade of
+    /// - The end of every wave, the one of the tutorial included, is a checkpoint (GameManager.ReachCheckpoint). "Snooze and
+    ///   retry" then removes the enemies of the current step and starts it again: cleared steps stay cleared and the player
+    ///   keeps his progress.
+    /// - A step can have a grace period before it: a quiet time to explore, that ends early when every upgrade of
     ///   the scene has been collected, and then a warning with a countdown (shown by WaveWarningUI).
     /// - When the last step is cleared the ending screen is shown (optional).
     /// Setup: use Tools > Physics Thief > Add Gameplay To Open Scene, or add this component by hand and fill 'Steps'
@@ -33,8 +34,6 @@ namespace PhysicsThief.Level
             [Tooltip("Quiet time after the previous wave (after the tutorial for the first step), in seconds. " +
                      "0 = the normal pause between waves.")]
             [Min(0f)] public float gracePeriod;
-            [Tooltip("The grace period ends as soon as every slot upgrade of the scene has been collected.")]
-            public bool endGraceWhenUpgradesCollected = true;
             [Tooltip("Seconds of 'another wave is coming' countdown before this wave starts. 0 = no warning.")]
             [Min(0f)] public float warningTime;
         }
@@ -43,6 +42,9 @@ namespace PhysicsThief.Level
 
         [Header("Timing (seconds)")]
         [SerializeField, Min(0f)] private float firstWaveDelay = 3f;
+        [Tooltip("With every upgrade of the scene (slots and time) collected there is nothing left to look for: the pause before " +
+                 "a wave jumps to its countdown, or to one of this length if it has none.")]
+        [SerializeField, Min(0f)] private float readyCountdown = 10f;
         [Tooltip("Pause before a step without a grace period (the boss).")]
         [SerializeField, Min(0f)] private float pauseBetweenWaves = 10f;
         [Tooltip("Breathing space after 'Snooze and retry' before the current wave starts again.")]
@@ -78,6 +80,12 @@ namespace PhysicsThief.Level
             return false;
         }
 
+        /// <summary>A pause has just begun: after the tutorial and after every wave but the last (checkpoint already reached).</summary>
+        public event Action BreakStarted;
+
+        /// <summary>True if the next wave (or the one running) is the boss.</summary>
+        public bool IsBossNext => !AllCleared && steps[CurrentStep].wave != null && HasBoss(steps[CurrentStep].wave);
+
         /// <summary>Seconds left of the grace period (0 when there is none).</summary>
         public float GraceTimeLeft { get; private set; }
         /// <summary>Seconds left before the announced wave starts (0 when no wave is being announced).</summary>
@@ -86,16 +94,16 @@ namespace PhysicsThief.Level
         /// <summary>Seconds before the next wave starts, its countdown included (0 while a wave is running).</summary>
         public float TimeToNextWave => GraceTimeLeft > 0f && !AllCleared ? GraceTimeLeft + steps[CurrentStep].warningTime : WarningTimeLeft;
 
-        private SlotUpgradeItem[] upgrades = new SlotUpgradeItem[0];
+        private BriefcaseUpgradeItem[] upgrades = new BriefcaseUpgradeItem[0];
 
-        /// <summary>Slot upgrades placed in the scene. The duration upgrades are a bonus: they do not count.</summary>
+        /// <summary>Upgrades of the briefcase placed in the scene: the ones that add a slot and the ones that add time.</summary>
         public int UpgradeCount => upgrades.Length;
         public int CollectedUpgrades
         {
             get
             {
                 int collected = 0;
-                foreach (SlotUpgradeItem item in upgrades)
+                foreach (BriefcaseUpgradeItem item in upgrades)
                     if (item == null || item.IsCollected) collected++;
                 return collected;
             }
@@ -104,7 +112,7 @@ namespace PhysicsThief.Level
         private void Start()
         {
             // Collected items are only hidden, so these references stay valid.
-            upgrades = FindObjectsByType<SlotUpgradeItem>(FindObjectsSortMode.None);
+            upgrades = FindObjectsByType<BriefcaseUpgradeItem>(FindObjectsSortMode.None);
             subscribedTo = GameManager.Instance;
             if (subscribedTo != null) subscribedTo.OnRetryRequested += HandleRetry;
             // Not through Schedule: BeginRun may finish inside StartCoroutine and schedule the first wave itself.
@@ -121,7 +129,15 @@ namespace PhysicsThief.Level
 
             started = true;
             if (GameManager.Instance != null) GameManager.Instance.StartRunTimer();
-            if (steps.Length > 0) Schedule(BreakThenStartStep(firstWaveDelay));
+            if (steps.Length > 0) StartBreak(firstWaveDelay);
+        }
+
+        /// <summary>The pause after a wave: a checkpoint, then the time before the next one.</summary>
+        private void StartBreak(float normalPause)
+        {
+            if (GameManager.Instance != null) GameManager.Instance.ReachCheckpoint();
+            Schedule(BreakThenStartStep(normalPause));
+            BreakStarted?.Invoke();
         }
 
         private void OnDestroy()
@@ -150,11 +166,17 @@ namespace PhysicsThief.Level
             // A pause set on the wave itself counts more than the one of the step, and includes the countdown.
             bool ownBreak = next.wave != null && next.wave.HasOwnBreak;
             float grace = ownBreak ? Mathf.Max(0f, next.wave.BreakBefore - next.warningTime) : next.gracePeriod;
+            float countdown = next.warningTime;
             if (grace > 0f)
             {
                 GraceTimeLeft = grace;
-                while (GraceTimeLeft > 0f && (ownBreak || !next.endGraceWhenUpgradesCollected || !AllUpgradesCollected()))
+                while (GraceTimeLeft > 0f)
                 {
+                    if (AllUpgradesCollected())
+                    {
+                        countdown = Mathf.Min(TimeToNextWave, Mathf.Max(countdown, readyCountdown));   // never longer than the wait left
+                        break;
+                    }
                     yield return null;
                     GraceTimeLeft -= Time.deltaTime;
                 }
@@ -162,7 +184,7 @@ namespace PhysicsThief.Level
             }
             else if (!ownBreak) yield return new WaitForSeconds(normalPause);
 
-            WarningTimeLeft = next.warningTime;
+            WarningTimeLeft = countdown;
             while (WarningTimeLeft > 0f)
             {
                 yield return null;
@@ -207,7 +229,7 @@ namespace PhysicsThief.Level
             Detach();
             CurrentStep++;
             AudioManager.SetMusic(AllCleared ? MusicTrackId.None : MusicTrackId.Ambient);
-            if (!AllCleared) Schedule(BreakThenStartStep(pauseBetweenWaves));
+            if (!AllCleared) StartBreak(pauseBetweenWaves);
             else
             {
                 // Last step = the boss is dead: stop the clock now, not after the ending delay

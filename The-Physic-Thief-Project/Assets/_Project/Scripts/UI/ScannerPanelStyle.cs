@@ -16,6 +16,7 @@ namespace PhysicsThief.UI
     ///   • Optional body font (made into a TMP font asset at runtime, no extra asset needed).
     ///   • Optional "light background" mode: darkens the rich-text colours a bit so they stay readable on white.
     ///   • A picture in front of every attribute (see PropertyIcons), the same as in the briefcase slots.
+    ///   • A "Metal" tag with a magnet beside the name of a metal object: these are the ones that magnetism pulls.
     /// Remove this component (or disable it) to get the old look back.
     /// </summary>
     public class ScannerPanelStyle : MonoBehaviour, ITextPreprocessor
@@ -39,6 +40,16 @@ namespace PhysicsThief.UI
         [Tooltip("Opacity of the icon of an attribute that cannot be copied yet (its text is grey).")]
         [SerializeField, Range(0f, 1f)] private float lockedIconAlpha = 0.35f;
 
+        [Header("Metal tag")]
+        [SerializeField] private Color metalColor = new Color(0.72f, 0.84f, 0.95f, 1f);
+        [SerializeField] private float metalTagHeight = 20f;
+        [Tooltip("Space between the name of the object and the tag.")]
+        [SerializeField] private float metalTagGap = 10f;
+
+        private RectTransform metalTag;
+        private float metalTagWidth;
+        private Vector4 titleMargin;
+
         private Image[] icons;
         private Vector4 bodyMargin;
         private string placedText;
@@ -61,6 +72,7 @@ namespace PhysicsThief.UI
         private void OnEnable()
         {
             if (panel == null) panel = (RectTransform)transform;
+            if (title != null) titleMargin = title.margin;
             if (body != null)
             {
                 ApplyBodyFont();
@@ -93,6 +105,8 @@ namespace PhysicsThief.UI
             {
                 foreach (Image icon in icons) if (icon != null) icon.enabled = false;
             }
+            if (metalTag != null) metalTag.gameObject.SetActive(false);
+            if (title != null) title.margin = titleMargin;
             if (body != null && ReferenceEquals(body.textPreprocessor, this))
             {
                 body.margin = bodyMargin;
@@ -121,10 +135,66 @@ namespace PhysicsThief.UI
             if (panel == null || body == null) return;
             UpdateIcons();
             float content = body.preferredWidth + iconSize + iconGap;
-            if (title != null) content = Mathf.Max(content, title.preferredWidth);
+            if (title != null) content = Mathf.Max(content, UpdateTitle());
             float width = Mathf.Clamp(content + 2f * horizontalPadding, minWidth, maxWidth);
             Vector2 size = panel.sizeDelta;
             if (Mathf.Abs(size.x - width) > 0.5f) panel.sizeDelta = new Vector2(width, size.y);
+        }
+
+        // ---------- metal tag ----------
+
+        /// <summary>Puts the tag beside the name if the object is of metal. Returns the width the two of them need.</summary>
+        private float UpdateTitle()
+        {
+            PhysicalObject target = scanner != null ? scanner.CurrentTarget : null;
+            bool isMetal = target != null && target.GetMaterial() == MaterialTag.Metal;
+            if (isMetal && metalTag == null) CreateMetalTag();
+            if (metalTag != null && metalTag.gameObject.activeSelf != isMetal) metalTag.gameObject.SetActive(isMetal);
+
+            // A long name is cut before the tag, not under it
+            float room = isMetal ? metalTagWidth + metalTagGap : 0f;
+            Vector4 margin = titleMargin + new Vector4(0f, 0f, room, 0f);
+            if (title.margin != margin) title.margin = margin;
+
+            // The preferred width includes the margins
+            float name = title.GetPreferredValues(title.text, float.PositiveInfinity, float.PositiveInfinity).x
+                         - Mathf.Max(0f, margin.x) - Mathf.Max(0f, margin.z);
+            if (isMetal)
+            {
+                float available = title.rectTransform.rect.width;
+                float x = Mathf.Min(name + metalTagGap, available - metalTagWidth);
+                metalTag.anchoredPosition = new Vector2(Mathf.Max(0f, x), 0f);
+            }
+            return name + room;
+        }
+
+        private void CreateMetalTag()
+        {
+            const float pad = 6f, gap = 4f;
+            float icon = metalTagHeight - 6f;
+
+            metalTag = RunTimerUI.Rounded("MetalTag", title.rectTransform, new Color(metalColor.r, metalColor.g, metalColor.b, 0.22f), 3f);
+            metalTag.anchorMin = metalTag.anchorMax = metalTag.pivot = new Vector2(0f, 0.5f);
+
+            Image magnet = new GameObject("Magnet", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            magnet.transform.SetParent(metalTag, false);
+            magnet.sprite = PropertyIcons.Get(AttributeType.Magnetism, 1f);
+            magnet.preserveAspect = true;
+            magnet.raycastTarget = false;
+            magnet.rectTransform.anchorMin = magnet.rectTransform.anchorMax = magnet.rectTransform.pivot = new Vector2(0f, 0.5f);
+            magnet.rectTransform.anchoredPosition = new Vector2(pad, 0f);
+            magnet.rectTransform.sizeDelta = new Vector2(icon, icon);
+
+            TextMeshProUGUI word = RunTimerUI.Write("Text", metalTag, title.font, metalTagHeight * 0.62f, metalColor, TextAlignmentOptions.MidlineLeft);
+            word.characterSpacing = 2f;
+            word.text = "Metal";
+            word.rectTransform.anchorMin = Vector2.zero;
+            word.rectTransform.anchorMax = Vector2.one;
+            word.rectTransform.offsetMin = new Vector2(pad + icon + gap, 0f);
+            word.rectTransform.offsetMax = Vector2.zero;
+
+            metalTagWidth = pad + icon + gap + word.GetPreferredValues(word.text).x + pad;
+            metalTag.sizeDelta = new Vector2(metalTagWidth, metalTagHeight);
         }
 
         // ---------- icons ----------

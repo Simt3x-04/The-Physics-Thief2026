@@ -6,8 +6,8 @@ namespace PhysicsThief.Level
 {
     /// <summary>
     /// Base of the props that travel around by themselves (toy car, helicopter, biplane). The Velocity that the scanner shows and
-    /// copies stays the one set on the PhysicalObject (35, 50 and 70 m/s): really moving that fast they could not be aimed at,
-    /// so they travel at 'cruiseSpeed' instead. A pasted Velocity speeds them up or slows them down in proportion, a
+    /// copies is the one set on the PhysicalObject (10, 12 and 20 m/s): a little more than what one sees, because moving that
+    /// fast they would be hard to aim at, so they travel at 'cruiseSpeed' instead. A pasted Velocity speeds them up or slows them down in proportion, a
     /// freezing temperature stops them. While they move the scanner holds on to them, as it does with the birds.
     /// </summary>
     [RequireComponent(typeof(PhysicalObject))]
@@ -46,10 +46,17 @@ namespace PhysicsThief.Level
         {
             get
             {
-                if (IsFrozen) return 0f;
+                return IsFrozen ? 0f : Mathf.Min(cruiseSpeed * VelocityFactor, maxSpeed);
+            }
+        }
+
+        /// <summary>The Velocity it has now compared with its own: 1 = nothing pasted.</summary>
+        protected float VelocityFactor
+        {
+            get
+            {
                 float own = physObj.GetBaseValue(AttributeType.Velocity);
-                float factor = own > 0f ? Mathf.Max(0f, physObj.GetValue(AttributeType.Velocity)) / own : 1f;
-                return Mathf.Min(cruiseSpeed * factor, maxSpeed);
+                return own > 0f ? Mathf.Max(0f, physObj.GetValue(AttributeType.Velocity)) / own : 1f;
             }
         }
 
@@ -72,13 +79,11 @@ namespace PhysicsThief.Level
             return terrain != null ? terrain.SampleHeight(point) + terrain.transform.position.y : fallback;
         }
 
-        /// <summary>
-        /// Rim speed (m/s) of the wheels or of the rotor. Negative = the speed given by the Velocity of the object.
-        /// </summary>
+        /// <summary>Rim speed (m/s) of the wheels or of the rotor.</summary>
         protected void SpinParts(float rimSpeed)
         {
             float own = physObj.GetValue(AttributeType.Velocity);
-            float scale = rimSpeed < 0f ? 1f : own > 0f ? rimSpeed / own : 0f;
+            float scale = own > 0f ? rimSpeed / own : 0f;
             foreach (SpinningPart part in spinningParts) part.SpeedScale = scale;
         }
     }

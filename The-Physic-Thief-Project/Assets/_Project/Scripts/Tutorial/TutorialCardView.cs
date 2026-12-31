@@ -10,7 +10,7 @@ namespace PhysicsThief.Tutorial
 {
     /// <summary>
     /// The tutorial card on the left of the screen, built from code: a "TUTORIAL" label, the stage title, one row per task
-    /// (key caps + action + detail) and a hint at the bottom. Every key cap fills up with white as its task progresses and
+    /// (key caps + action + detail) and a box with a hint at the bottom. Every key cap fills up with white as its task progresses and
     /// pops when it is full; finished rows are dimmed. A small panel under the card says how to skip the tutorial.
     ///
     /// Look: same family as the HUD scanner panel (rounded dark-navy card, BBH Bogle in upper case with wide spacing) and
@@ -24,36 +24,45 @@ namespace PhysicsThief.Tutorial
         private static readonly Color CapFillColor = Color.white;
         private static readonly Color TextColor = new Color(0.95f, 0.97f, 1f, 1f);
         private static readonly Color TextSoft = new Color(0.95f, 0.97f, 1f, 0.55f);
+        private static readonly Color HintBoxColor = new Color(1f, 1f, 1f, 0.09f);
+        private static readonly Color HintFlashColor = new Color(1f, 0.702f, 0.278f, 0.45f);
 
         // Text sizes (reference resolution 1920x1080).
-        private const float SmallTextSize = 25f;    // "TUTORIAL" label, details under the actions, hint
+        private const float SmallTextSize = 25f;    // "TUTORIAL" label, details under the actions
+        private const float HintTextSize = 24f;
+        private const float HintLabelSize = 17f;    // "TIP" above the hint
         private const float MinSmallTextSize = 18f; // a long detail or hint shrinks down to this before leaving its box
         private const float ActionTextSize = 30f;
         private const float TitleTextSize = 44f;
         private const float KeyTextSize = 26f;      // single letters on the key caps
         private const float LongKeyTextSize = 20f;  // "SPACE", "SHIFT"...
 
-        private const float BannerTextSize = 38f;
-
-        private const float BannerWidth = 600f;          // centred: wider would cover the card on 16:10 screens
-        private const float BannerHeight = 84f;
-        private const float BannerScreenHeight = 0.68f;   // 0 = bottom of the screen, 1 = top: above the crosshair
+        // The closing message: small and out of the way, like the banner of the pauses (WaveWarningUI)
+        private const float BannerTextSize = 25f;
+        private const float BannerWidth = 560f;
+        private const float BannerHeight = 52f;
+        private const float BannerScreenHeight = 0.84f;   // 0 = bottom of the screen, 1 = top: under the health bar
         private const float BannerFadeSpeed = 4f;         // 1 / seconds
         private const float CardWidth = 560f;
-        private const float CardX = 40f;
+        private const float CardX = 24f;
+        private const float CardTop = 246f;         // from the top of the screen: under the minimap
         private const float SlideIn = 40f;
         private const float Pad = 24f;
-        private const float RowsTop = 118f;
-        private const float RowBody = 84f;          // height of a row: the action line, then up to two lines of detail
+        private const float RowsTop = 112f;
+        private const float RowBody = 64f;          // height of a row: the action line, then the detail
         private const float ActionLine = 34f;
-        private const float RowHeight = 90f;        // row + gap
-        private const float HintHeight = 58f;       // up to two lines
-        private const float HintBottom = 18f;
-        private const float FooterHeight = 84f;
+        private const float RowHeight = 71f;        // row + gap
+        private const float HintHeight = 108f;      // the box: the label, then up to three lines
+        private const float HintBottom = 16f;
+        private const float HintLabelHeight = 22f;
+        private const float HintFlashSeconds = 0.9f;    // the box lights up when the hint changes
+        private const float HintGap = 2f;           // between the last row and the box
         private const float CapHeight = 46f;
+        private const float MouseCapWidth = 54f;
+        private const float MouseSize = 42f;
         private const float CapGap = 8f;
-        private const float SkipHeight = 62f;       // "Press T to skip the tutorial"
-        private const float SkipGap = 12f;
+        private const float SkipHeight = 56f;       // "Press T to skip the tutorial"
+        private const float SkipGap = 6f;           // with three rows and the box it ends above the slots
         private const float PopSeconds = 0.25f;
         private const float DoneRowAlpha = 0.5f;
         private const float FadeInSeconds = 0.6f;
@@ -64,6 +73,7 @@ namespace PhysicsThief.Tutorial
             public RectTransform Rect;
             public RectTransform Mask;   // its height is the fill level
             public TextMeshProUGUI Label;
+            public Image Mouse;          // instead of the label, for a mouse button
             public float Shown;          // displayed fill, eased toward the real progress
             public float Pop;            // 1 right after the cap got full, back to 0 over PopSeconds
             public bool WasFull;
@@ -80,6 +90,10 @@ namespace PhysicsThief.Tutorial
         private readonly CanvasGroup cardGroup;
         private readonly TextMeshProUGUI title;
         private readonly TextMeshProUGUI hint;
+        private readonly TextMeshProUGUI hintLabel;
+        private readonly Image hintBox;
+        private readonly RectTransform hintRoot;
+        private float hintFlash;        // 1 right after the hint has changed, back to 0 over HintFlashSeconds
         private readonly RectTransform rowsRoot;
         private readonly CanvasGroup banner;
         private readonly TextMeshProUGUI bannerText;
@@ -98,11 +112,10 @@ namespace PhysicsThief.Tutorial
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            // Card on the left, vertically centred: mirrors the scanner panel on the right, clear of the crosshair.
+            // Card on the left, under the minimap: clear of the crosshair and of the slots.
             card = Rounded("Card", root.transform, PanelColor, 1.2f);
-            card.anchorMin = card.anchorMax = new Vector2(0f, 0.5f);
-            card.pivot = new Vector2(0f, 0.5f);
-            card.anchoredPosition = new Vector2(CardX - SlideIn, 0f);
+            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0f, 1f);
+            card.anchoredPosition = new Vector2(CardX - SlideIn, -CardTop);
             cardGroup = card.gameObject.AddComponent<CanvasGroup>();
             cardGroup.alpha = 0f;
             cardGroup.blocksRaycasts = false;
@@ -126,16 +139,30 @@ namespace PhysicsThief.Tutorial
             rowsRoot.anchorMax = Vector2.one;
             rowsRoot.offsetMin = rowsRoot.offsetMax = Vector2.zero;
 
-            hint = Text("Hint", card, "", SmallTextSize, TextSoft, TextAlignmentOptions.BottomLeft);
+            // A box of its own with an amber edge, so that it is not taken for one more detail of the tasks.
+            hintRoot = Rounded("Hint", card, HintBoxColor, 1.8f);
+            hintBox = hintRoot.GetComponent<Image>();
+            hintRoot.anchorMin = Vector2.zero;
+            hintRoot.anchorMax = new Vector2(1f, 0f);
+            hintRoot.pivot = new Vector2(0.5f, 0f);
+            hintRoot.anchoredPosition = new Vector2(0f, HintBottom);
+            hintRoot.sizeDelta = new Vector2(-Pad * 2f, HintHeight);
+
+            RectTransform edge = Rounded("Edge", hintRoot, MenuStyle.AccentAmber, 10f);
+            edge.anchorMin = Vector2.zero;
+            edge.anchorMax = new Vector2(0f, 1f);
+            edge.pivot = new Vector2(0f, 0.5f);
+            edge.anchoredPosition = new Vector2(8f, 0f);
+            edge.sizeDelta = new Vector2(6f, -20f);
+
+            hintLabel = Text("Label", hintRoot, "Tip", HintLabelSize, MenuStyle.AccentAmber, TextAlignmentOptions.Left);
+            hintLabel.characterSpacing = 8f;
+            PlaceInHint(hintLabel.rectTransform, 8f, HintLabelHeight);
+            hint = Text("Text", hintRoot, "", HintTextSize, TextColor, TextAlignmentOptions.TopLeft);
             hint.characterSpacing = 2f;
             AllowTwoLines(hint);
             ShrinkToFit(hint, MinSmallTextSize);
-            RectTransform hintRect = hint.rectTransform;
-            hintRect.anchorMin = Vector2.zero;
-            hintRect.anchorMax = new Vector2(1f, 0f);
-            hintRect.pivot = new Vector2(0.5f, 0f);
-            hintRect.anchoredPosition = new Vector2(0f, HintBottom);
-            hintRect.sizeDelta = new Vector2(-Pad * 2f, HintHeight);
+            PlaceInHint(hint.rectTransform, 8f + HintLabelHeight, HintHeight - HintLabelHeight - 16f);
 
             // Under the card, so it moves and fades together with it.
             RectTransform skip = Rounded("Skip", card, PanelColor, 1.6f);
@@ -151,7 +178,7 @@ namespace PhysicsThief.Tutorial
             Stretch(skipText.rectTransform, Pad + CapHeight + 16f, 0f, 1f);
             skipText.rectTransform.offsetMax = new Vector2(-Pad, 0f);
 
-            // Closing message, big and in the middle of the screen (hidden until ShowWellDone gets one).
+            // Closing message, under the health bar (hidden until ShowWellDone gets one).
             RectTransform bannerRect = Rounded("Banner", root.transform, PanelColor, 1.2f);
             bannerRect.anchorMin = bannerRect.anchorMax = new Vector2(0.5f, BannerScreenHeight);
             bannerRect.sizeDelta = new Vector2(BannerWidth, BannerHeight);
@@ -162,7 +189,7 @@ namespace PhysicsThief.Tutorial
 
             bannerText = Text("Text", bannerRect, "", BannerTextSize, TextColor, TextAlignmentOptions.Center);
             bannerText.characterSpacing = 3f;
-            ShrinkToFit(bannerText, 30f);
+            ShrinkToFit(bannerText, 18f);
             RectTransform bannerTextRect = bannerText.rectTransform;
             bannerTextRect.anchorMin = Vector2.zero;
             bannerTextRect.anchorMax = Vector2.one;
@@ -189,26 +216,31 @@ namespace PhysicsThief.Tutorial
         public void Show(TutorialStage stage)
         {
             title.text = stage.Title;
-            hint.text = stage.Hint;
+            SetHint(stage.Hint, "Goal");
 
             foreach (Row row in rows) Object.Destroy(row.Group.gameObject);
             rows.Clear();
             float textX = TextColumn(stage);
             for (int i = 0; i < stage.Tasks.Count; i++) rows.Add(CreateRow(stage.Tasks[i], i, textX));
 
-            card.sizeDelta = new Vector2(CardWidth, RowsTop + stage.Tasks.Count * RowHeight + FooterHeight);
+            float hintSpace = string.IsNullOrEmpty(stage.Hint) ? 0f : HintGap + HintHeight;
+            card.sizeDelta = new Vector2(CardWidth, RowsTop + stage.Tasks.Count * RowHeight + hintSpace + HintBottom);
         }
 
-        public void SetHint(string text)
+        /// <summary>Writes in the box at the bottom, which lights up for a moment. Without a text the box goes away.</summary>
+        public void SetHint(string text, string label = "Tip")
         {
             hint.text = text;
+            hintLabel.text = label;
+            hintFlash = 1f;
+            hintRoot.gameObject.SetActive(!string.IsNullOrEmpty(text));
         }
 
-        /// <summary>"Well done!" as title; 'message' (may be null) on the banner in the middle of the screen.</summary>
+        /// <summary>"Well done!" as title; 'message' (may be null) on the banner under the health bar.</summary>
         public void ShowWellDone(string message)
         {
             title.text = "Well done!";
-            hint.text = "";
+            SetHint("");
             bannerText.text = message ?? "";
             bannerShown = message != null;
         }
@@ -225,6 +257,9 @@ namespace PhysicsThief.Tutorial
         {
             float dt = Time.unscaledDeltaTime;
             banner.alpha = Mathf.MoveTowards(banner.alpha, bannerShown ? 1f : 0f, dt * BannerFadeSpeed);
+            hintFlash = Mathf.MoveTowards(hintFlash, 0f, dt / HintFlashSeconds);
+            hintBox.color = Color.Lerp(HintBoxColor, HintFlashColor, hintFlash);
+            hintRoot.localScale = Vector3.one * (1f + 0.03f * Mathf.Sin(hintFlash * Mathf.PI));
             foreach (Row row in rows)
             {
                 for (int i = 0; i < row.Caps.Length; i++)
@@ -236,7 +271,8 @@ namespace PhysicsThief.Tutorial
                     bool full = cap.Shown >= 0.999f;
                     if (full && !cap.WasFull) cap.Pop = 1f;
                     cap.WasFull = full;
-                    cap.Label.color = full ? PanelColor : TextColor;
+                    Graphic face = cap.Mouse != null ? cap.Mouse : cap.Label;
+                    face.color = full ? PanelColor : TextColor;
 
                     cap.Pop = Mathf.MoveTowards(cap.Pop, 0f, dt / PopSeconds);
                     cap.Rect.localScale = Vector3.one * (1f + 0.18f * Mathf.Sin(cap.Pop * Mathf.PI));
@@ -261,11 +297,11 @@ namespace PhysicsThief.Tutorial
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / seconds);
                 cardGroup.alpha = Mathf.Lerp(from, to, k);
-                card.anchoredPosition = new Vector2(CardX + Mathf.Lerp(-SlideIn, 0f, cardGroup.alpha), 0f);
+                card.anchoredPosition = new Vector2(CardX + Mathf.Lerp(-SlideIn, 0f, cardGroup.alpha), -CardTop);
                 yield return null;
             }
             cardGroup.alpha = to;
-            card.anchoredPosition = new Vector2(CardX + (to > 0f ? 0f : -SlideIn), 0f);
+            card.anchoredPosition = new Vector2(CardX + (to > 0f ? 0f : -SlideIn), -CardTop);
         }
 
         // ── Font ─────────────────────────────────────────────────────────────
@@ -288,7 +324,8 @@ namespace PhysicsThief.Tutorial
         }
 
         // ── Rows and key caps ────────────────────────────────────────────────
-        private static float CapWidth(string key) => key.Length <= 1 ? CapHeight : 26f + key.Length * 19f;
+        private static float CapWidth(string key) =>
+            MouseIcons.IsMouseKey(key) ? MouseCapWidth : key.Length <= 1 ? CapHeight : 26f + key.Length * 19f;
 
         /// <summary>Where the action texts of a stage start: right after its widest row of caps.</summary>
         private static float TextColumn(TutorialStage stage)
@@ -373,7 +410,30 @@ namespace PhysicsThief.Tutorial
             label.rectTransform.anchorMax = Vector2.one;
             label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
 
-            return new KeyCap { Rect = cap, Mask = mask, Label = label };
+            Image mouse = MouseIcons.IsMouseKey(key) && MouseIcons.Body != null ? CreateMouse(cap, key == MouseIcons.RightKey) : null;
+            label.enabled = mouse == null;
+            return new KeyCap { Rect = cap, Mask = mask, Label = label, Mouse = mouse };
+        }
+
+        /// <summary>A mouse with the button to press in amber. Returns its outline, which changes color with the cap.</summary>
+        private static Image CreateMouse(RectTransform cap, bool rightButton)
+        {
+            Image outline = Picture("Mouse", cap, MouseIcons.Body, TextColor);
+            Image button = Picture("Button", outline.rectTransform, MouseIcons.Button, MenuStyle.AccentAmber);
+            if (rightButton) button.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            return outline;
+        }
+
+        private static Image Picture(string name, RectTransform parent, Sprite sprite, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var image = go.GetComponent<Image>();
+            image.rectTransform.sizeDelta = new Vector2(MouseSize, MouseSize);
+            image.sprite = sprite;
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
         }
 
         // ── Building blocks ──────────────────────────────────────────────────
@@ -385,6 +445,14 @@ namespace PhysicsThief.Tutorial
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, -top);
             rect.sizeDelta = new Vector2(-Pad * 2f, height);
+        }
+
+        /// <summary>Across the box of the hint, clear of its amber edge, 'top' px below its top edge.</summary>
+        private static void PlaceInHint(RectTransform rect, float top, float height)
+        {
+            PlaceTop(rect, top, height);
+            rect.offsetMin = new Vector2(26f, rect.offsetMin.y);
+            rect.offsetMax = new Vector2(-12f, rect.offsetMax.y);
         }
 
         /// <summary>From 'left' px to the right edge of the parent, between two heights given as fractions.</summary>
@@ -413,7 +481,7 @@ namespace PhysicsThief.Tutorial
             return text;
         }
 
-        /// <summary>Wraps onto a second line, with tight line spacing, instead of running off the card.</summary>
+        /// <summary>Wraps onto more lines, with tight line spacing, instead of running off the card.</summary>
         private static void AllowTwoLines(TextMeshProUGUI text)
         {
             text.textWrappingMode = TextWrappingModes.Normal;

@@ -20,10 +20,10 @@ namespace PhysicsThief.Tutorial
         /// </summary>
         public Action Maintain;
 
-        /// <summary>Optional tips shown in turn in place of the hint, a few seconds each.</summary>
+        /// <summary>Optional tips shown in turn in place of the hint, a few seconds each. Up to about 80 letters.</summary>
         public string[] Tips;
 
-        /// <summary>Optional message shown big in the middle of the screen when the stage ends (OutroSeconds).</summary>
+        /// <summary>Optional message shown under the health bar when the stage ends (OutroSeconds).</summary>
         public string Outro;
 
         public readonly List<TutorialTask> Tasks = new List<TutorialTask>();

@@ -28,15 +28,15 @@ namespace PhysicsThief.UI
             "•  <b>W A S D:</b> Move.\n" +
             "•  <b>Shift (Hold):</b> Sprint.\n" +
             "•  <b>C (Hold):</b> Crouch.\n" +
-            "•  <b>Right Click (Hold):</b> Open the inspecting menu to scan properties. While scanning, press the number corresponding to the property you want to steal to store it in your inventory.\n" +
+            "•  " + MouseIcons.RightTag + " <b>(Hold):</b> Open the inspecting menu to scan properties. While scanning, press the number corresponding to the property you want to steal to store it in your inventory.\n" +
             "•  <b>Number Keys (1-5):</b> Select the slots to use: selected slots are bigger and lit.\n" +
-            "•  <b>Left Click:</b> Paste the selected properties onto another object or enemy.\n" +
+            "•  " + MouseIcons.LeftTag + " <b>(Click):</b> Paste the selected properties onto another object or enemy.\n" +
             "•  <b>X:</b> Open the briefcase and discard properties: click them or press their number. X or Esc closes it.\n" +
             "\n" +
             "<b><color=#FFB347>Property guide:</color></b>\n" +
-            "•  <b>Velocity:</b> Click to apply it to a target, set the vector's direction and release the key. Higher velocity usually means higher damage!\n" +
+            "•  <b>Velocity:</b> How fast an object flies when you launch it. Copy it from something that moves, hold " + MouseIcons.LeftTag + " on a target, aim the arrow and release. The faster, the more damage!\n" +
             "•  <b>Mass:</b> Higher mass means higher kinetic energy—and higher damage! (Tip: try applying a massive weight to a flying enemy and see what happens).\n" +
-            "•  <b>Hardness:</b> If I throw a pillow at you, it doesn't hurt. If I throw a rock, you're gonna dodge. You get the idea.\n" +
+            "•  <b>Hardness:</b> From 1 to 10. A thrown pillow doesn't hurt, a thrown rock does: the harder the object, the higher the damage. With 3 or less it shatters on impact. On an enemy a low hardness makes every hit hurt more.\n" +
             "•  <b>Temperature:</b> Extreme heat can melt metal and ignite enemies, while extreme cold can pull off some neat magic tricks. Just be careful to not burn yourself!\n" +
             "•  <b>Magnetism:</b> Pulls nearby metallic objects together. (Work in progress)\n" +
             "\n" +
@@ -163,6 +163,7 @@ namespace PhysicsThief.UI
 
             TextMeshProUGUI body = Text("Body", card, Body, 24f, MenuStyle.TextPrimary, TextAlignmentOptions.TopLeft);
             Place(body.rectTransform, top: 236f, height: 560f, pad);
+            body.spriteAsset = MouseIcons.InText;
             body.enableAutoSizing = true;   // shrinks the text if it does not fit, never grows it
             body.fontSizeMin = 14f;
             body.fontSizeMax = 24f;
